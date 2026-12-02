@@ -94,9 +94,22 @@ try {
     assert.equal(await page.locator(".editor-group-container").count(), 1)
   }
   await assertChatLayout()
-  await command("OpenCode: New Session")
+  const previousSession = await agent.evaluate(() => window.__OPENCODE_INITIAL_STATE__?.sessionRef?.sessionId)
+  const quickNew = page.locator('[id="workbench.parts.auxiliarybar"]').getByRole("button", { name: /OpenCode: Quick New Session/ })
+  await quickNew.click()
+  // Locate the replacement webview rather than treating the old composer's readiness as success.
+  let newSession
+  for (let i = 0; i < 60 && !newSession; i++) {
+    const frame = await agentFrame()
+    const session = await frame?.evaluate(() => window.__OPENCODE_INITIAL_STATE__?.sessionRef?.sessionId).catch(() => undefined)
+    if (session && session !== previousSession) newSession = frame
+    else await page.waitForTimeout(250)
+  }
+  assert.ok(newSession, "Quick New Session opens a new chat without reselecting it in Sessions")
+  await newSession.locator('.oc-composerInput[contenteditable="true"]').waitFor({ timeout: 30000 })
+  await newSession.locator(".oc-composerModel").waitFor({ timeout: 30000 })
   await assertChatLayout()
-  const composer = (await agentFrame()).locator(".oc-composerInput")
+  const composer = newSession.locator(".oc-composerInput")
   const setDraftCaret = async () => {
     await composer.fill("Explain this next")
     await composer.press("Home")
@@ -145,7 +158,7 @@ try {
   const groupsAfter = await page.locator(".editor-group-container").evaluateAll(groups => groups.map(group => ({ width: group.getBoundingClientRect().width, text: group.textContent?.slice(0, 150) })))
   assert.equal(groupsAfter.length, 1, "Reload keeps the single editor group")
   await page.screenshot({ path: path.join(output, "phase2-restored.png") })
-  const report = { url: page.url(), groupsBefore, groupsAfter, pageErrors: errors, checks: ["authenticated workbench", "single editor group", "results closed by default", "original Agent composer and ready session", "native Chat removed", "new session stays in right sidebar", "Ask About Current File and Selection insert at the saved composer caret after changing focus", "reload persistence"] }
+  const report = { url: page.url(), groupsBefore, groupsAfter, pageErrors: errors, checks: ["authenticated workbench", "single editor group", "results closed by default", "original Agent composer and ready session", "native Chat removed", "Quick New Session loads its model without reselecting the session", "Ask About Current File and Selection insert at the saved composer caret after changing focus", "reload persistence"] }
   if (process.env.OPENCODE_IDE_TEST_RESULT === "1") {
     const resultPath = process.env.OPENCODE_IDE_TEST_RESULT_PATH || path.join(root, "examples/python-demo/output/summary.json")
     const selectResult = async file => {

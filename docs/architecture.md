@@ -59,7 +59,7 @@ flowchart LR
     extension-sync.json        # 两侧已同步版本/删除基线
 ```
 
-模型设置更新所选工作区的 `opencode.json` 或 `opencode.jsonc`，保留未修改的字段和注释。API Key 经 OpenCode Auth API 保存，不回传到表单。配置保存后由用户在任务结束时重启工作区服务。
+OpenCode 设置页提供模型、供应商、智能体、插件和配置 JSON 五个标签。全局设置通过 OpenCode 配置 API 写入，工作区设置更新 `opencode.json` 或 `opencode.jsonc`，保留未修改的字段和注释。API Key 经 OpenCode Auth API 保存，不回传到表单。配置 JSON 为脱敏的只读快照。
 
 WebUI 登录、OpenCode 服务商凭据和 VS Code Accounts 是不同概念。OpenCode CLI 的全局凭据/会话仍可能与同一系统用户的其他 OpenCode 客户端共享；仓库独立并不意味着这些数据自动隔离。
 

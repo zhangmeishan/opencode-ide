@@ -49,16 +49,46 @@ try {
   await settingsGear.click()
   let frame
   for (let i=0;i<60;i++) {
-    frame = page.frames().find(f => f.url().includes("vscode-webview"))
-    for (const f of page.frames()) if (await f.locator("#settings").count()) frame = f
-    if (frame && await frame.locator("#settings").count()) break
+    for (const f of page.frames()) if (await f.locator("#tab-model").count().catch(() => 0)) { frame = f; break }
+    if (frame) break
     await page.waitForTimeout(500)
   }
-  assert.ok(frame && await frame.locator("#settings").count(), "Settings form renders")
-  await frame.waitForFunction(() => document.querySelector('#providers').children.length > 0)
-  assert.equal(await frame.locator('#apiKey').inputValue(), "", "Existing API keys must never be returned to the form")
+  assert.ok(frame, "The five-tab OpenCode settings page renders")
+  assert.deepEqual(await frame.getByRole("tab").allTextContents(), ["模型", "供应商", "智能体", "插件", "配置 JSON"])
+  await frame.locator("#currentModel .layerEffective").waitFor()
+  for (const id of ["modelScope", "providerScope", "agentDefaultScope", "agentScope", "pluginScope", "jsonScope"]) {
+    assert.equal(await frame.locator(`#${id}`).inputValue(), "global", `${id} defaults to global`)
+  }
+  await frame.locator("#modelScope").selectOption("workspace")
+  await frame.getByRole("tab", { name: "供应商", exact: true }).click()
+  assert.equal(await frame.locator("#providerForm").isVisible(), false)
+  await frame.getByRole("button", { name: "+ 新建供应商", exact: true }).click()
+  assert.equal(await frame.locator("#customApiKey").inputValue(), "", "Existing API keys must never be returned to the form")
+  await frame.getByRole("button", { name: "取消", exact: true }).click()
+  if (process.env.OPENCODE_IDE_TEST_SETTINGS_DELETE === "1") {
+    const fixture = frame.locator("#providerList button").filter({ hasText: "Settings Delete Fixture" })
+    await fixture.click()
+    await frame.locator("#editModels button").filter({ hasText: "fixture-model" }).click()
+    const confirmDelete = async button => {
+      await frame.getByRole("button", { name: button, exact: true }).click()
+      await page.getByRole("button", { name: "删除", exact: true }).click()
+    }
+    await confirmDelete("删除模型")
+    await frame.locator("#editModels button").filter({ hasText: "fixture-model" }).waitFor({ state: "detached" })
+    await confirmDelete("删除供应商")
+    await fixture.waitFor({ state: "detached" })
+  }
+  await frame.getByRole("tab", { name: "智能体", exact: true }).click()
+  await frame.getByRole("heading", { name: "智能体模型", exact: true }).waitFor()
+  await frame.getByRole("tab", { name: "插件", exact: true }).click()
+  assert.equal(await frame.locator("#pluginScope").inputValue(), "global")
+  await frame.getByRole("tab", { name: "配置 JSON", exact: true }).click()
+  await frame.locator("#config").waitFor()
+  const config = JSON.parse(await frame.locator("#config").textContent())
+  assert.equal(typeof config, "object")
+  if (process.env.OPENCODE_IDE_TEST_SETTINGS_DELETE === "1") assert.equal(config.provider?.["settings-delete-fixture"], undefined)
   assert.equal(await sidebar.locator('[role="tab"]').filter({ hasText: /^Settings$/ }).count(), 0)
-  console.log("Passed: Accounts hidden, six tabs, FilePreview stays last, persistent settings gear, settings form loading")
+  console.log("Passed: Accounts hidden, six sidebar tabs, FilePreview stays last, settings gear and five-tab settings page")
   await page.screenshot({ path: "test-results/tabs-settings.png" })
 } catch (error) {
   await page.screenshot({ path: "test-results/tabs-failure.png" })

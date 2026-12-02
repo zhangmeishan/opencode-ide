@@ -4,6 +4,8 @@
 
 提供右侧 OpenCode、Sessions、Todo、Subagents、Modified Files 五标签，常驻新会话/Settings 按钮，以及每工作区 OpenCode 服务管理。
 
+OpenCode 设置页提供模型、供应商、智能体、插件和配置 JSON 五个标签。配置范围默认选中全局，可切换到当前工作区。在供应商标签可删除所选范围中定义的供应商或模型。API Key 由 OpenCode 的凭据存储管理。配置 JSON 仅供查看和复制，会隐藏敏感字段。
+
 从编辑器选区、当前文件或文件树使用 Ask About 命令时，文件引用会插入到聊天草稿最后记录的光标位置。
 
 模型输出中选中的文字可通过右键 **Copy** 或 `Ctrl/Cmd+C` 复制；打开图片预览后可右键复制或保存图片。浏览器拒绝写入剪贴板时会显示提示。

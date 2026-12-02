@@ -242,8 +242,8 @@ ssh -L 3100:127.0.0.1:2030 user@your-server
 ## 9. 第一次使用
 
 1. 登录 WebUI；按需要信任工作区。
-2. 右侧 OpenCode 齿轮打开 Settings，填写 API Key、模型及默认 Agent。设置保存后，在没有执行中任务时点击“重启服务”。
-3. Settings 配置当前工作区的 `opencode.json[c]`；API Key 存入 OpenCode 全局凭据。可用原生 `OpenCode: Ask About Current File` 带文件上下文发起任务。
+2. 点击右侧 OpenCode 齿轮，进入模型、供应商、智能体、插件和配置 JSON 五个标签；按需选择保存到全局或当前工作区。配置 JSON 为只读快照，敏感字段已遮盖。
+3. 工作区设置写入 `opencode.json[c]`，API Key 存入 OpenCode 凭据。保存后可在任务结束时按提示重启服务。可用 `OpenCode: Ask About Current File` 带文件上下文发起任务。
 4. 在右侧最后一个标签 **FilePreview** 点击「添加文件」可多选，也可在文件树右键选择 `OpenCode IDE: Preview in FilePreview`。PDF、文本、图片和静态 HTML 都在右侧预览，可按标签切换或同时查看。PDF 使用 LaTeX Workshop 的只读查看器，保留书签，并在重新编译或点击「刷新」后保持阅读位置。带 `-synctex=1` 编译后，双击 PDF 跳回 TeX；从 TeX 执行 `LaTeX Workshop: SyncTeX from cursor` 可定位到已在 FilePreview 打开的 PDF。标准输出仍在底部终端。
 5. OpenCode IDE Chat 和 Workbench 只安装到本项目的 code-server 扩展目录，且不能在 VS Code / Remote SSH 中激活。如之前手动装过，请在对应 VS Code 扩展面板卸载这两个扩展。其他符合条件的扩展仍可通过状态栏 Extensions 同步；详细规则见架构文档。
 

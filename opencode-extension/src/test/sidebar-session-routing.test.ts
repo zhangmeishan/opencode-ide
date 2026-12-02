@@ -12,12 +12,12 @@ import { buildExplorerSeed } from "../core/launch-context"
 const ref: SessionPanelRef = { workspaceId: "file:///workspace", dir: "/workspace", sessionId: "session-a" }
 const parts: ComposerPromptPart[] = [{ type: "text", text: "@main.tex" }]
 
-function harness() {
+function harness(manager?: WorkspaceManager) {
   const messages: HostMessage[] = []
   const selected: SessionPanelRef[] = []
   const provider = new SessionViewProvider(
     vscode.Uri.file("/extension"),
-    { onDidChange: () => ({ dispose() {} }) } as unknown as WorkspaceManager,
+    manager ?? { onDidChange: () => ({ dispose() {} }) } as unknown as WorkspaceManager,
     { onDidEvent: () => ({ dispose() {} }) } as unknown as EventHub,
     {
       onDidChange: () => ({ dispose() {} }),
@@ -39,9 +39,67 @@ function harness() {
       postMessage: async (message: HostMessage) => { messages.push(message); return true },
     },
   } as unknown as vscode.WebviewView
-  state.push = async () => {}
+  if (!manager) state.push = async () => {}
   return { provider, state, messages, selected }
 }
+
+test("a newly opened session loads its models independently of a previous in-flight refresh", async () => {
+  const next = { ...ref, sessionId: "session-b" }
+  const gate = () => {
+    let resolve!: () => void
+    const promise = new Promise<void>(done => { resolve = done })
+    return { promise, resolve }
+  }
+  const oldRequest = gate()
+  const newRequest = gate()
+  const requests: string[] = []
+  const runtime = {
+    name: "Workspace", dir: ref.dir, state: "ready", sessions: new Map(), sessionStatuses: new Map(),
+    sdk: {
+      session: {
+        get: async ({ sessionID }: { sessionID: string }) => {
+          requests.push(sessionID)
+          await (sessionID === ref.sessionId ? oldRequest.promise : newRequest.promise)
+          return { data: { id: sessionID, title: sessionID, time: { created: 1, updated: 1 } } }
+        },
+        messages: async () => ({ data: [] }),
+        children: async () => ({ data: [] }),
+      },
+      config: { get: async () => ({ data: { model: "demo/model" } }) },
+      provider: { list: async () => ({ data: { all: [{ id: "demo", models: { model: { id: "model" } } }] } }) },
+    },
+  }
+  const manager = { get: () => runtime, onDidChange: () => ({ dispose() {} }) } as unknown as WorkspaceManager
+  const { provider, state, messages } = harness(manager)
+  const tick = () => new Promise<void>(resolve => setImmediate(resolve))
+  try {
+    await provider.open(ref)
+    state.onMessage({ type: "ready" })
+    await provider.open(next)
+    state.onMessage({ type: "ready" })
+    assert.deepEqual(requests, [ref.sessionId, next.sessionId])
+
+    oldRequest.resolve()
+    await tick()
+    assert.equal(messages.length, 0, "the previous request must not publish or focus the new composer")
+    const joined = state.push()
+    assert.deepEqual(requests, [ref.sessionId, next.sessionId], "the previous completion must not clear the new request")
+
+    newRequest.resolve()
+    await joined
+    await tick()
+    const snapshots = messages.filter(message => message.type === "snapshot")
+    assert.equal(snapshots.length, 1)
+    assert.equal(snapshots[0]?.payload.sessionRef.sessionId, next.sessionId)
+    assert.equal(snapshots[0]?.payload.status, "ready")
+    assert.equal(snapshots[0]?.payload.providers[0]?.id, "demo")
+    assert.equal(messages.filter(message => message.type === "focusComposer").length, 1)
+  } finally {
+    provider.dispose()
+    oldRequest.resolve()
+    newRequest.resolve()
+  }
+})
 
 test("opening a session selects the right sidebar session and queues context until ready", async () => {
   const { provider, state, messages, selected } = harness()

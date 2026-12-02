@@ -112,11 +112,11 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
     await vscode.commands.executeCommand("workbench.view.extension.opencode-ide-chat-secondary.resetViewContainerLocation")
     await vscode.commands.executeCommand("opencode-ide-chat.sessionView.resetViewLocation")
     await vscode.commands.executeCommand("opencode-ide-chat.sessionView.focus")
-    await this.flushComposer()
+    if (sameRef(ref, this.currentRef)) await this.flushComposer()
   }
 
   private async flushComposer() {
-    if (!this.ready || !this.view) return
+    if (!this.ready || !this.view || (this.pending && !this.current)) return
     const parts = this.pendingComposerParts
     const focus = this.pendingComposerFocus
     this.pendingComposerParts = undefined
@@ -133,6 +133,8 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
     this.pendingComposerFocus = false
     this.currentRef = ref
     this.current = undefined
+    // The next webview's ready event must start its own refresh.
+    this.pending = undefined
     this.ready = false
     this.incrementalReady = false
     this.refreshSeq += 1
@@ -190,7 +192,11 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
   private onMessage(message: WebviewMessage) {
     if (message?.type === "ready") {
       this.ready = true
-      void this.push(false, "webview:ready").then(() => this.flushComposer())
+      const pending = this.push(false, "webview:ready")
+      const seq = this.refreshSeq
+      void pending.then(() => {
+        if (this.refreshSeq === seq) return this.flushComposer()
+      })
       return
     }
 
@@ -345,9 +351,10 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
     }
 
     if (!this.pending) {
-      this.pending = this.refresh(reason || (force ? "push:forced" : "push:initial")).finally(() => {
-        this.pending = undefined
+      const pending = this.refresh(reason || (force ? "push:forced" : "push:initial")).finally(() => {
+        if (this.pending === pending) this.pending = undefined
       })
+      this.pending = pending
     }
 
     await this.pending
@@ -380,6 +387,7 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
     const payload = this.seedDeferredFields(build.snapshot)
     this.current = payload
     await this.post(payload, `${reason}:snapshot`)
+    if (this.state.disposed || this.refreshSeq !== seq) return
     this.incrementalReady = true
 
     if (!build.deferred || payload.status !== "ready") {
@@ -408,7 +416,6 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
           ...deferredPayload,
         })
         await this.postDeferred(deferredPayload, `${reason}:deferred`)
-        this.incrementalReady = true
       })
       .catch(() => {
         // swallow deferred failures
@@ -421,7 +428,9 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
     }
 
     const webview = this.view.webview
+    const seq = this.refreshSeq
     await postToWebview(webview, { type: "bootstrap", payload: boot(payload) })
+    if (this.state.disposed || this.refreshSeq !== seq || this.view?.webview !== webview) return
     await postToWebview(webview, { type: "snapshot", payload, reason })
   }
 
