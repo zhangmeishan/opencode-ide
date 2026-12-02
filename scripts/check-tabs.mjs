@@ -19,12 +19,17 @@ try {
   await page.mouse.down()
   await page.mouse.move(850, box.y + box.height / 2, { steps: 10 })
   await page.mouse.up()
-  for (const label of ["OpenCode", "Sessions", "Todo", "Subagents", "Modified Files"]) {
+  const labels = ["OpenCode", "Sessions", "Todo", "Subagents", "Modified Files", "FilePreview"]
+  const previewTab = sidebar.getByRole("tab", { name: "FilePreview", exact: true })
+  await previewTab.waitFor()
+  assert.deepEqual((await sidebar.getByRole("tab").allTextContents()).map(text => text.trim()).filter(text => labels.includes(text)), labels)
+  for (const label of labels.slice(0, -1)) {
     const tab = sidebar.locator('[role="tab"]').filter({ hasText: new RegExp(`^${label}$`) })
     await tab.click()
     assert.equal(await tab.getAttribute("aria-selected"), "true")
     await page.mouse.move(400, 300)
     await sidebar.getByRole('button', { name: /OpenCode: Quick New Session/ }).waitFor({ state: 'visible' })
+    assert.equal(await previewTab.isVisible(), true, "FilePreview stays pinned when switching tabs")
   }
   assert.equal(await page.locator('[id="workbench.parts.editor"]').getByRole('button', { name: /OpenCode: Quick New Session/ }).count(), 0)
   await page.screenshot({ path: "test-results/tabs-initial.png" })
@@ -53,7 +58,7 @@ try {
   await frame.waitForFunction(() => document.querySelector('#providers').children.length > 0)
   assert.equal(await frame.locator('#apiKey').inputValue(), "", "Existing API keys must never be returned to the form")
   assert.equal(await sidebar.locator('[role="tab"]').filter({ hasText: /^Settings$/ }).count(), 0)
-  console.log("Passed: Accounts hidden, five tabs, persistent settings gear, no Settings sidebar tab, settings form loading")
+  console.log("Passed: Accounts hidden, six tabs, FilePreview stays last, persistent settings gear, settings form loading")
   await page.screenshot({ path: "test-results/tabs-settings.png" })
 } catch (error) {
   await page.screenshot({ path: "test-results/tabs-failure.png" })

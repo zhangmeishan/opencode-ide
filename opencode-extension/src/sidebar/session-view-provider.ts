@@ -104,10 +104,6 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
     return this.currentRef
   }
 
-  async runImagePreviewCommand(action: "copy" | "save") {
-    if (this.view) await postToWebview(this.view.webview, { type: "imagePreviewCommand", action })
-  }
-
   async open(ref: SessionPanelRef, parts?: ComposerPromptPart[]) {
     this.focused.selectSession(ref)
     if (!sameRef(ref, this.currentRef)) this.switchSession(ref)
@@ -122,10 +118,12 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
   private async flushComposer() {
     if (!this.ready || !this.view) return
     const parts = this.pendingComposerParts
+    const focus = this.pendingComposerFocus
     this.pendingComposerParts = undefined
-    if (parts) await postToWebview(this.view.webview, { type: "restoreComposer", parts })
-    if (this.pendingComposerFocus) {
-      this.pendingComposerFocus = false
+    this.pendingComposerFocus = false
+    if (parts) {
+      await postToWebview(this.view.webview, { type: "restoreComposer", parts, insertAtCursor: true })
+    } else if (focus) {
       await postToWebview(this.view.webview, { type: "focusComposer" })
     }
   }
@@ -190,12 +188,6 @@ export class SessionViewProvider implements vscode.WebviewViewProvider, vscode.D
   }
 
   private onMessage(message: WebviewMessage) {
-    if (message?.type === "copyText") {
-      void vscode.env.clipboard.writeText(message.text)
-      return
-    }
-
-
     if (message?.type === "ready") {
       this.ready = true
       void this.push(false, "webview:ready").then(() => this.flushComposer())

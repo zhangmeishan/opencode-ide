@@ -244,8 +244,8 @@ ssh -L 3100:127.0.0.1:2030 user@your-server
 1. 登录 WebUI；按需要信任工作区。
 2. 右侧 OpenCode 齿轮打开 Settings，填写 API Key、模型及默认 Agent。设置保存后，在没有执行中任务时点击“重启服务”。
 3. Settings 配置当前工作区的 `opencode.json[c]`；API Key 存入 OpenCode 全局凭据。可用原生 `OpenCode: Ask About Current File` 带文件上下文发起任务。
-4. 结果默认关闭；通过 `OpenCode IDE: Open in Result Group` 选择结果文件打开。
-5. 如有同用户 VS Code Remote SSH，扩展会自动双向同步安装、更新与卸载。按钮为状态栏 Extensions。Open VSX 未收录、缺依赖、不兼容或查询失败会跳过。详细规则见架构文档。
+4. 在右侧最后一个标签 **FilePreview** 点击「添加文件」可多选，也可在文件树右键选择 `OpenCode IDE: Preview in FilePreview`。PDF、文本、图片和静态 HTML 都在右侧预览，可按标签切换或同时查看。PDF 使用 LaTeX Workshop 的只读查看器，保留书签，并在重新编译或点击「刷新」后保持阅读位置。带 `-synctex=1` 编译后，双击 PDF 跳回 TeX；从 TeX 执行 `LaTeX Workshop: SyncTeX from cursor` 可定位到已在 FilePreview 打开的 PDF。标准输出仍在底部终端。
+5. OpenCode IDE Chat 和 Workbench 只安装到本项目的 code-server 扩展目录，且不能在 VS Code / Remote SSH 中激活。如之前手动装过，请在对应 VS Code 扩展面板卸载这两个扩展。其他符合条件的扩展仍可通过状态栏 Extensions 同步；详细规则见架构文档。
 
 ## 10. 更新、修改密码与备份
 
@@ -255,7 +255,7 @@ git pull --ff-only
 bash scripts/deploy-service.sh
 ```
 
-更新保留部署项目与用户数据，安装新包后刷新网页。若修改源码中的 `config/ide-login.json`，下次部署会使用新密码。也可直接修改部署凭据：
+更新保留部署项目与用户数据，安装新包后刷新网页。部署会保留已安装的 LaTeX Workshop，缺少时通过 `curl` 下载并校验 Open VSX 的 10.20.1 版本，再安装到 code-server 专用目录。可设置 `LATEX_WORKSHOP_VSIX` 指定本地扩展包。编译需要 TeX Live，可用 `EXTRA_PATH` 补充工具所在的目录。若修改源码中的 `config/ide-login.json`，下次部署会使用新密码。也可直接修改部署凭据：
 
 ```bash
 OPENCODE_IDE_DATA_DIR="$HOME/opencode-ide/data" \
@@ -292,6 +292,7 @@ CODE_SERVER_BIN="$HOME/.local/bin/code-server" npm start
 - **`not spawned with IPC`**：使用了 remote-cli 或继承了 IDE 终端变量。指定真正的 `CODE_SERVER_BIN`；部署脚本会清理相关变量。
 - **sudo 需要密码**：在交互终端重新运行部署，不要将密码写入脚本或凭据文件。
 - **WS 403 / 1006**：检查 nginx 的 Host、端口和 WebSocket Upgrade 转发。
-- **空白聊天/PDF**：检查 HTTPS/localhost、安全上下文、Workspace Trust 和浏览器控制台。
+- **空白聊天或结果视图**：检查 HTTPS/localhost、安全上下文、Workspace Trust 和浏览器控制台。
+- **只有 PDF 无法预览**：确认 code-server 中启用了 LaTeX Workshop。反向代理需将 IDE 同源的 `/proxy/` 路径及其 WebSocket 请求一并转发。
 - **启动缺少工具**：运行 `npm run doctor`；核对 unit 使用的绝对路径和 `EXTRA_PATH`。
 - **同步跳过**：查看 OpenCode IDE Output。按 Open VSX 扩展 ID 收录情况判断，现有安装版本不一定与市场版本完全相同；缺依赖项不会强行安装。

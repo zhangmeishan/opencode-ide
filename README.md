@@ -4,11 +4,11 @@
 
 ## 功能
 
-- 中间默认单编辑区，结果文件按需打开；保留文件、搜索、Git、终端等原生工具。
-- 右侧 **OpenCode / Sessions / Todo / Subagents / Modified Files** 五个标签。
+- 右侧 **FilePreview** 支持多文件预览。PDF 使用 LaTeX Workshop 的只读查看器，支持书签、双向 SyncTeX 和保留阅读位置的刷新。
+- 右侧提供 **OpenCode / Sessions / Todo / Subagents / Modified Files / FilePreview**，FilePreview 默认固定在最后一个标签。
 - 右侧常驻新会话和设置按钮；设置页配置服务商 API Key、模型和默认 Agent。
 - WebUI 独立用户名密码登录，HTTP 和 WebSocket 经过认证网关；原生 Chat 和 Accounts 入口隐藏。
-- 与同一服务器、同一用户的 VS Code Remote SSH 双向同步扩展安装、更新和卸载，以 Open VSX 是否提供可下载条目判断；OpenCode 专用扩展不参与同步。
+- Chat 和 Workbench 仅在本项目启动的 code-server 中运行。普通扩展仍可与同机 VS Code Remote SSH 双向同步，以 Open VSX 收录情况为准。
 - 系统级 systemd 服务，以普通用户运行，SSH 断开后继续提供服务。
 
 ## 安装

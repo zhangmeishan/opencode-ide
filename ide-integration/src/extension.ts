@@ -1,14 +1,18 @@
 import * as vscode from "vscode"
 import * as path from "node:path"
 import { ProjectsProvider } from "./projects"
-import { Results, resultsViewType } from "./results"
+import { Results, legacyResultsViewType, resultsViewId } from "./results"
 import { defaultLayout, shouldInitialize } from "./layout-policy.cjs"
 import { discoverSsh, syncExtensions } from "./extension-sync.cjs"
 
 export async function activate(ctx: vscode.ExtensionContext) {
+  if (vscode.env.uiKind !== vscode.UIKind.Web || process.env.OPENCODE_IDE_HOST !== "code-server") {
+    throw new Error("OpenCode IDE Workbench requires the OpenCode IDE code-server launcher")
+  }
   const out = vscode.window.createOutputChannel("OpenCode IDE")
   const projects = new ProjectsProvider(ctx.globalState)
-  const results = new Results()
+  const projectUri = vscode.workspace.workspaceFile ?? vscode.workspace.workspaceFolders?.[0]?.uri
+  const results = new Results(ctx.extensionUri, ctx.globalStorageUri, projectUri, message => out.appendLine(message))
   const syncCli = process.env.OPENCODE_IDE_SYNC_CLI || vscode.workspace.getConfiguration("opencode-ide").get<string>("extensionSyncCodeCli", "")
   let syncing: Promise<void> | undefined
   let lastSync = ""
@@ -37,7 +41,10 @@ export async function activate(ctx: vscode.ExtensionContext) {
   }
   ctx.subscriptions.push(out, projects, results,
     vscode.window.registerTreeDataProvider("opencode-ide.projectsView", projects),
-    vscode.window.registerWebviewPanelSerializer(resultsViewType, results))
+    vscode.window.registerWebviewViewProvider(resultsViewId, results, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerWebviewPanelSerializer(legacyResultsViewType, {
+      async deserializeWebviewPanel(panel) { panel.dispose() },
+    }))
 
   function command(id: string, run: (...args: never[]) => unknown) {
     ctx.subscriptions.push(vscode.commands.registerCommand(`opencode-ide.${id}`, async (...args: never[]) => {
@@ -66,7 +73,6 @@ export async function activate(ctx: vscode.ExtensionContext) {
 
   async function restoreLayout() {
     out.appendLine("Initializing single editor and right OpenCode sidebar")
-    results.close()
     await vscode.commands.executeCommand("vscode.setEditorLayout", defaultLayout())
     const candidates = await vscode.workspace.findFiles("main.py", "**/{node_modules,.git,.venv}/**", 1)
     const source = candidates[0]
@@ -89,7 +95,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   command("openSearch", () => vscode.commands.executeCommand("workbench.view.search"))
   command("openGit", () => vscode.commands.executeCommand("workbench.view.scm"))
   command("openAgent", openAgent)
-  command("openResult", (uri?: vscode.Uri) => results.open(uri))
+  command("openResult", (uri?: vscode.Uri, selection?: vscode.Uri[]) => results.open(uri, selection))
   command("showResults", () => results.show())
   command("equalizeEditors", () => vscode.commands.executeCommand("workbench.action.evenEditorWidths"))
   command("openTerminal", openTerminal)
@@ -108,7 +114,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   ctx.subscriptions.push(status, vscode.workspace.onDidChangeWorkspaceFolders(() => { void projects.rememberWorkspace() }))
   await projects.rememberWorkspace()
   ctx.subscriptions.push(vscode.extensions.onDidChange(() => { void runExtensionSync() }))
-  out.appendLine(`Activated in ${vscode.env.appName} ${vscode.version}; original Agent extension reused`)
+  out.appendLine(`Activated in ${vscode.env.appName} ${vscode.version}`)
   const enabled = vscode.workspace.getConfiguration("opencode-ide").get("initializeLayout", false)
   if (enabled) {
     const views = vscode.workspace.getConfiguration("workbench.view")
@@ -141,17 +147,15 @@ export async function activate(ctx: vscode.ExtensionContext) {
       await vscode.window.showErrorMessage(`OpenCode IDE layout initialization failed: ${String(error)}`)
     }
   }
-  // code-server can restore files without their empty/webview editor groups.
-  // Recover only missing groups; an existing native layout takes precedence.
-  const saved = ctx.workspaceState.get<{ layout: unknown; source?: string; result: boolean }>("editorLayout")
-  out.appendLine(`Layout enabled=${enabled}, savedResult=${saved?.result}, groups=${vscode.window.tabGroups.all.length}`)
+  // Recover missing source tabs without restoring legacy result panels.
+  const saved = ctx.workspaceState.get<{ layout: unknown; source?: string }>("editorLayout")
   const sourceOpen = vscode.window.tabGroups.all.some(group => group.tabs.some(tab => tab.input instanceof vscode.TabInputText))
   if (enabled && saved?.source && !sourceOpen) {
     await vscode.commands.executeCommand("vscode.setEditorLayout", defaultLayout())
-    if (saved.source) await vscode.window.showTextDocument(vscode.Uri.parse(saved.source), { viewColumn: vscode.ViewColumn.One, preview: false })
+    await vscode.window.showTextDocument(vscode.Uri.parse(saved.source), { viewColumn: vscode.ViewColumn.One, preview: false })
     await openTerminal()
     await openAgent()
-    out.appendLine("Recovered missing result group from workspace layout")
+    out.appendLine("Recovered missing source editor from workspace layout")
   }
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   let lastLayout = ""
@@ -160,10 +164,9 @@ export async function activate(ctx: vscode.ExtensionContext) {
     saveTimer = setTimeout(() => {
       void (async () => {
         const groups = vscode.window.tabGroups.all
-        const result = groups.some(group => group.tabs.some(tab => tab.input instanceof vscode.TabInputWebview && tab.input.viewType.endsWith(resultsViewType)))
         const source = groups[0]?.tabs.find(tab => tab.input instanceof vscode.TabInputText)?.input
         const layout = await vscode.commands.executeCommand("vscode.getEditorLayout")
-        const snapshot = { layout, result, source: source instanceof vscode.TabInputText ? source.uri.toString() : undefined }
+        const snapshot = { layout, source: source instanceof vscode.TabInputText ? source.uri.toString() : undefined }
         const serialized = JSON.stringify(snapshot)
         if (serialized !== lastLayout) {
           await ctx.workspaceState.update("editorLayout", snapshot)

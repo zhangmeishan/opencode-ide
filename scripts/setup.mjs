@@ -1,7 +1,8 @@
 import { access, mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { artifacts, codeServer, extensions, root, run, runtime, userData } from "./common.mjs"
+import { artifacts, codeServer, extensions, requireCodeServer, root, run, runtime, userData } from "./common.mjs"
 
+requireCodeServer()
 await mkdir(path.join(userData, "User"), { recursive: true })
 await mkdir(extensions, { recursive: true })
 await readFile(path.join(runtime, "auth.json")).catch(() => run(process.execPath, [path.join(root, "scripts/configure-auth.mjs")]))
@@ -21,7 +22,7 @@ try {
 for (const name of ["opencode-ide-chat", "opencode-ide-integration"]) {
   const vsix = path.join(artifacts, `${name}.vsix`)
   await access(vsix)
-  run(codeServer, ["--user-data-dir", userData, "--extensions-dir", extensions, "--install-extension", vsix, "--force"])
+  run(codeServer, ["--config", path.join(runtime, "code-server.yaml"), "--user-data-dir", userData, "--extensions-dir", extensions, "--install-extension", vsix, "--force"])
 }
 run(process.execPath, [path.join(root, "scripts/remove-legacy-chat.mjs"), codeServer, userData, extensions])
 console.log(`OpenCode IDE prepared: ${runtime}`)

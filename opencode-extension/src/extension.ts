@@ -22,6 +22,9 @@ import { OpenCodeSettingsProvider } from "./sidebar/settings-provider"
 let mgr: WorkspaceManager | undefined
 
 export async function activate(ctx: vscode.ExtensionContext) {
+  if (vscode.env.uiKind !== vscode.UIKind.Web || process.env.OPENCODE_IDE_HOST !== "code-server") {
+    throw new Error("OpenCode IDE Chat requires the OpenCode IDE code-server launcher")
+  }
   if (!ctx.globalState.get("legacySettingsMigrated")) {
     const legacy = vscode.workspace.getConfiguration("opencode-ui")
     const current = vscode.workspace.getConfiguration("opencode-ide-chat")

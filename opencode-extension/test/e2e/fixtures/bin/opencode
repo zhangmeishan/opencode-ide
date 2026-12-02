@@ -36,6 +36,14 @@ const messages = new Map([
       messageID: "user-1",
       type: "text",
       text: "Initial test prompt",
+    }, {
+      id: "part-user-image",
+      sessionID: "e2e-session",
+      messageID: "user-1",
+      type: "file",
+      mime: "image/png",
+      filename: "clipboard-fixture.png",
+      url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABICAIAAACGBWc0AAAAhElEQVR4nO3QQQ0AIBDAsDOFRbQhCwd82aPJBCydtY8ezfeDeIAAAQIEKBwgQIAAAQoHCBAgQIDCAQIECBCgcIAAAQIEKBwgQIAAAQoHCBAgQIDCAQIECBCgcIAAAQIEKBwgQIAAAQoHCBAgQIDCAQIECBCgcIAAAQIEKBwgQIAAAQp3AesZ01khB1Z7AAAAAElFTkSuQmCC",
     }],
   }, {
     info: {
@@ -57,7 +65,7 @@ const messages = new Map([
       sessionID: "e2e-session",
       messageID: "assistant-1",
       type: "text",
-      text: "Initial test response",
+      text: "Initial test response\n\n```text\nclipboard fixture line\n```",
     }],
   }]],
   ["second-session", []],

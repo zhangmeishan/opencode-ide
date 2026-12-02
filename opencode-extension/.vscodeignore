@@ -10,6 +10,7 @@ opencode/**
 .github/**
 docs/**
 test/**
+test-results/**
 .gitignore
 tsconfig.json
 eslint.config.mjs

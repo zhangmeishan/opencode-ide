@@ -6,8 +6,9 @@ import { parseAnchorFileReference, parseFileReference, syncMarkdownFileRefs } fr
 const markdown = createMarkdown()
 const copyTipTimers = new WeakMap<HTMLButtonElement, number>()
 
-export function MarkdownBlock({ fileRefStatus, onOpenFile, onResolveFileRefs, content, className = "" }: { fileRefStatus: Map<string, boolean>; onOpenFile: (filePath: string, line?: number) => void; onResolveFileRefs: (refs: Array<{ key: string; filePath: string }>) => void; content: string; className?: string }) {
-  const html = React.useMemo(() => markdown.render(content || ""), [content])
+export function MarkdownBlock({ fileRefStatus, onOpenFile, onResolveFileRefs, onCopyText, content, className = "" }: { fileRefStatus: Map<string, boolean>; onOpenFile: (filePath: string, line?: number) => void; onResolveFileRefs: (refs: Array<{ key: string; filePath: string }>) => void; onCopyText?: (text: string) => Promise<boolean>; content: string; className?: string }) {
+  // Keep the rendered text nodes intact when opening menus or changing focus.
+  const markup = React.useMemo(() => ({ __html: markdown.render(content || "") }), [content])
   const rootRef = React.useRef<HTMLDivElement | null>(null)
 
   React.useEffect(() => {
@@ -19,9 +20,9 @@ export function MarkdownBlock({ fileRefStatus, onOpenFile, onResolveFileRefs, co
     sync()
     window.addEventListener("oc-file-refs-updated", sync)
     return () => window.removeEventListener("oc-file-refs-updated", sync)
-  }, [fileRefStatus, html, onResolveFileRefs])
+  }, [fileRefStatus, markup, onResolveFileRefs])
 
-  const handleClick = React.useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+  const handleClick = React.useCallback(async (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target
     if (!(target instanceof Element)) {
       return
@@ -55,12 +56,12 @@ export function MarkdownBlock({ fileRefStatus, onOpenFile, onResolveFileRefs, co
       return
     }
     const value = button.getAttribute("data-copy-code") || ""
-    if (!value) {
+    if (!value || !onCopyText) {
       return
     }
     event.preventDefault()
     event.stopPropagation()
-    button.blur()
+    if (!await onCopyText(value)) return
     const timer = copyTipTimers.get(button)
     if (timer) {
       window.clearTimeout(timer)
@@ -70,10 +71,9 @@ export function MarkdownBlock({ fileRefStatus, onOpenFile, onResolveFileRefs, co
       button.removeAttribute("data-copied")
       copyTipTimers.delete(button)
     }, 1200))
-    void copyText(value)
-  }, [fileRefStatus, onOpenFile])
+  }, [fileRefStatus, onOpenFile, onCopyText])
 
-  return <div ref={rootRef} className={`oc-markdown${className ? ` ${className}` : ""}`} dangerouslySetInnerHTML={{ __html: html }} onClick={handleClick} />
+  return <div ref={rootRef} className={`oc-markdown${className ? ` ${className}` : ""}`} dangerouslySetInnerHTML={markup} onClick={handleClick} />
 }
 
 function createMarkdown() {
@@ -185,20 +185,4 @@ function linkLabel(tokens: Parameters<NonNullable<MarkdownIt["renderer"]["rules"
     value += token.content || ""
   }
   return value
-}
-
-function copyText(value: string) {
-  const clipboard = window.navigator?.clipboard
-  if (clipboard?.writeText) {
-    return clipboard.writeText(value)
-  }
-  const input = document.createElement("textarea")
-  input.value = value
-  input.className = "oc-copyScratchpad"
-  input.setAttribute("readonly", "true")
-  document.body.appendChild(input)
-  input.select()
-  document.execCommand("copy")
-  document.body.removeChild(input)
-  return Promise.resolve()
 }

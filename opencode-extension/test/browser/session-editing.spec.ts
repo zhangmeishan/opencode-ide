@@ -16,7 +16,7 @@ const snapshot: SessionSnapshot = {
   session: { id: ref.sessionId, directory: ref.dir, title: "Editing test", time: { created: 1, updated: 1 } },
   display: { showInternals: false, showThinking: true, diffMode: "unified", panelTheme: "classic" },
   messages: [{
-    info: { id: "message-1", sessionID: ref.sessionId, role: "assistant", time: { created: 1 } },
+    info: { id: "message-1", sessionID: ref.sessionId, role: "assistant", time: { created: 1, completed: 2 } },
     parts: [{ id: "part-1", messageID: "message-1", sessionID: ref.sessionId, type: "text", text: "Select any part of this output.\n\n第二段也可以自由复制。" }],
   }],
   childMessages: {}, childSessions: {}, submitting: false, todos: [], diff: [], permissions: [], questions: [],
@@ -122,7 +122,12 @@ test("restores deleted file references and their line ranges", async ({ page }) 
   await expect(pill).toHaveAttribute("data-end-line", "5")
 })
 
-test("copies arbitrary transcript selections with shortcuts, Copy events, and context data", async ({ page }) => {
+test("copies arbitrary transcript selections with shortcuts, Copy events, and the context menu", async ({ page }) => {
+  await page.evaluate(() => {
+    const writes: string[] = []
+    Object.assign(window, { clipboardWrites: writes })
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { writes.push(text) } } })
+  })
   const paragraph = page.locator(".oc-transcript p").first()
   await paragraph.evaluate((element) => {
     const range = document.createRange()
@@ -133,13 +138,24 @@ test("copies arbitrary transcript selections with shortcuts, Copy events, and co
   })
   await page.keyboard.press("Control+c")
   await paragraph.dispatchEvent("copy")
-  await paragraph.dispatchEvent("contextmenu")
-  const copied = await page.evaluate(() => (window as unknown as { postedMessages: Array<{ type: string; text?: string }> }).postedMessages.filter((message) => message.type === "copyText"))
-  expect(copied).toEqual([{ type: "copyText", text: "any part of this" }, { type: "copyText", text: "any part of this" }])
-  const context = JSON.parse(await page.locator(".oc-transcript").getAttribute("data-vscode-context") ?? "{}")
-  expect(context.opencodeSelectedText).toBe("any part of this")
-  expect(context.opencodeHasSelection).toBe(true)
-  expect(context.preventDefaultContextMenuItems).toBe(true)
+  await paragraph.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy", exact: true }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { clipboardWrites: string[] }).clipboardWrites))
+    .toEqual(["any part of this", "any part of this", "any part of this"])
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("any part of this")
+})
+
+test("reports a denied clipboard write instead of marking the reply copied", async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("Denied") } } })
+    document.execCommand = () => false
+  })
+  const copy = page.locator(".oc-assistantReplyCopyBtn")
+  await page.locator(".oc-assistantReplyWrap").hover()
+  await copy.click()
+  await expect(page.getByRole("alert")).toContainText("Copy failed")
+  await expect(copy).toHaveAttribute("aria-label", "Copy")
+  await expect(copy).not.toHaveAttribute("data-copied", "true")
 })
 
 test("cuts selected input with Ctrl+X, pastes the text, and supports undo", async ({ page }) => {

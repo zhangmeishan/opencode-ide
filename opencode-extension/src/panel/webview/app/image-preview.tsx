@@ -8,11 +8,13 @@ export type PreviewImage = {
 type ImagePreviewOverlayProps = {
   image: PreviewImage
   onClose: () => void
+  onContextMenu: React.MouseEventHandler<HTMLImageElement>
 }
 
 export function ImagePreviewOverlay({
   image,
   onClose,
+  onContextMenu,
 }: ImagePreviewOverlayProps) {
   return (
     <div className="oc-imagePreviewOverlay" onClick={onClose}>
@@ -21,7 +23,7 @@ export function ImagePreviewOverlay({
           src={image.src}
           alt={image.name}
           className="oc-imagePreviewImg"
-          data-vscode-context={JSON.stringify({ webviewSection: "imagePreview", preventDefaultContextMenuItems: true })}
+          onContextMenu={onContextMenu}
         />
         <button
           type="button"
@@ -36,12 +38,26 @@ export function ImagePreviewOverlay({
   )
 }
 
-export function saveImageFromPreview(src: string, name: string) {
+export async function saveImageFromPreview(src: string, name: string) {
+  if (src.startsWith("data:image/")) {
+    downloadImage(src, name)
+    return
+  }
+  const url = URL.createObjectURL(await readImage(src))
+  try {
+    downloadImage(url, name)
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+}
+
+function downloadImage(src: string, name: string) {
   const link = document.createElement("a")
   link.href = src
   link.download = name
   link.rel = "noopener"
-  link.click()
+  document.body.append(link)
+  try { link.click() } finally { link.remove() }
 }
 
 export async function copyImageToClipboard(src: string) {
@@ -49,13 +65,35 @@ export async function copyImageToClipboard(src: string) {
     throw new Error("Image clipboard is not available")
   }
 
-  const response = await fetch(src)
-  const blob = await response.blob()
-  const type = blob.type || mimeFromImageSource(src)
-  await navigator.clipboard.write([new ClipboardItem({ [type]: blob })])
+  // Start the write in the user's click; loading and conversion can finish afterwards.
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": readImage(src).then(toPng) })])
 }
 
-function mimeFromImageSource(src: string) {
-  const match = /^data:([^;,]+)/.exec(src)
-  return match?.[1] || "image/png"
+async function readImage(src: string) {
+  const response = await fetch(src, { credentials: "omit", referrerPolicy: "no-referrer" })
+  if (!response.ok) throw new Error("Image is unavailable")
+  const blob = await response.blob()
+  if (!blob.type.startsWith("image/")) throw new Error("Expected an image")
+  return blob
+}
+
+async function toPng(blob: Blob) {
+  if (blob.type === "image/png") return blob
+  const url = URL.createObjectURL(blob)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Could not render image")
+    context.drawImage(image, 0, 0)
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(png => png ? resolve(png) : reject(new Error("Could not encode image")), "image/png")
+    })
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }

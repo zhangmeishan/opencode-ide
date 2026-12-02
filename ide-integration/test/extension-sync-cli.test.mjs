@@ -66,16 +66,23 @@ test("real CLIs synchronize installs, updates and removals in both directions", 
     await run(options.ssh.cli, ssh, ["--uninstall-extension", "example.sync-fixture"])
     await sync(undefined)
     await sync(undefined)
-    // An old synchronized OpenCode entry must not delete the WebUI copy or reinstall the SSH copy.
-    await install(options.webCli, web, "1.0.0", "opencode-ide", "opencode-ide-chat")
+    // Old synchronized entries must not delete the WebUI copies or reinstall them on SSH.
+    const ideExtensions = ["opencode-ide-chat", "opencode-ide-integration"]
     const state = JSON.parse(await readFile(options.stateFile, "utf8"))
-    state.entries["opencode-ide.opencode-ide-chat"] = { web: "1.0.0", ssh: "1.0.0" }
+    for (const name of ideExtensions) {
+      await install(options.webCli, web, "1.0.0", "opencode-ide", name)
+      state.entries[`opencode-ide.${name}`] = { web: "1.0.0", ssh: "1.0.0" }
+    }
     await writeFile(options.stateFile, JSON.stringify(state))
     const excluded = await syncExtensions(options)
     assert.equal(excluded.installed, 0)
     assert.equal(excluded.uninstalled, 0)
     assert.deepEqual(excluded.skipped, [])
-    assert.ok((await run(options.webCli, web, ["--list-extensions"])).stdout.includes("opencode-ide.opencode-ide-chat"))
-    assert.ok(!(await run(options.ssh.cli, ssh, ["--list-extensions"])).stdout.includes("opencode-ide.opencode-ide-chat"))
+    const webList = (await run(options.webCli, web, ["--list-extensions"])).stdout
+    const sshList = (await run(options.ssh.cli, ssh, ["--list-extensions"])).stdout
+    for (const name of ideExtensions) {
+      assert.ok(webList.includes(`opencode-ide.${name}`))
+      assert.ok(!sshList.includes(`opencode-ide.${name}`))
+    }
   } finally { await rm(root, { recursive: true, force: true }) }
 })

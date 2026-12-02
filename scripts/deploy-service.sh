@@ -15,6 +15,7 @@ CODE_SERVER_BIN="${CODE_SERVER_BIN:-$RUN_HOME/.local/bin/code-server}"
 NODE_BIN="${NODE_BIN:-$(command -v node)}"
 OPENCODE_BIN="${OPENCODE_BIN:-$RUN_HOME/.opencode/bin/opencode}"
 EXTRA_PATH="${EXTRA_PATH:-$RUN_HOME/.local/bin:$RUN_HOME/.bun/bin}"
+LATEX_WORKSHOP_VSIX="${LATEX_WORKSHOP_VSIX:-}"         # 可选：离线安装或显式更新 LaTeX Workshop
 BUILD_FIRST="${BUILD_FIRST:-true}"                   # 默认构建最新源码；false：直接部署已有 VSIX
 CREDENTIALS_FILE="${CREDENTIALS_FILE:-${OPENCODE_IDE_CREDENTIALS_FILE:-}}" # JSON: username/password
 # ============================================================================
@@ -51,9 +52,22 @@ fi
 case "$INSTALL_DIR/" in "$SOURCE_DIR/"*) fail "部署目录不能放在源码目录内部。";; esac
 [[ -x "$CODE_SERVER_BIN" && -x "$NODE_BIN" && -x "$OPENCODE_BIN" ]] || fail "请检查 CODE_SERVER_BIN、NODE_BIN、OPENCODE_BIN 路径。"
 for tool in systemctl rsync sha256sum python3; do command -v "$tool" >/dev/null || fail "缺少命令：$tool"; done
-export PATH="$(dirname "$NODE_BIN"):$(dirname "$OPENCODE_BIN"):$EXTRA_PATH:/usr/local/bin:/usr/bin:/bin"
+# systemd 不会读取交互 shell 的 PATH；保留当前可用的 TeX Live 工具目录。
+tex_path=""
+for tool in latexmk pdflatex synctex; do
+  if tool_path="$(command -v "$tool")" && [[ "$tool_path" == /* ]]; then
+    tool_dir="$(dirname "$tool_path")"
+    case ":$tex_path:" in *":$tool_dir:"*) ;; *) tex_path="${tex_path:+$tex_path:}$tool_dir";; esac
+  fi
+done
+export PATH="$(dirname "$NODE_BIN"):$(dirname "$OPENCODE_BIN"):$EXTRA_PATH${tex_path:+:$tex_path}:/usr/local/bin:/usr/bin:/bin"
 # These variables belong to an enclosing editor process, not this standalone CLI.
 unset CODE_SERVER_PARENT_PID VSCODE_IPC_HOOK_CLI CODE_SERVER_SESSION_SOCKET ELECTRON_RUN_AS_NODE
+CODE_SERVER_BIN="$CODE_SERVER_BIN" "$NODE_BIN" --input-type=module -e 'import { pathToFileURL } from "node:url"; const { requireCodeServer } = await import(pathToFileURL(process.argv[1])); requireCodeServer()' "$SOURCE_DIR/scripts/common.mjs"
+if [[ -n "$LATEX_WORKSHOP_VSIX" ]]; then
+  [[ -f "$LATEX_WORKSHOP_VSIX" && -r "$LATEX_WORKSHOP_VSIX" ]] || fail "无法读取 LATEX_WORKSHOP_VSIX"
+  LATEX_WORKSHOP_VSIX="$(realpath "$LATEX_WORKSHOP_VSIX")"
+fi
 
 if [[ -e "$INSTALL_DIR" && ! -f "$INSTALL_DIR/.opencode-ide-installation" ]]; then
   [[ -z "$(ls -A "$INSTALL_DIR")" ]] || fail "部署目录已有其它文件：$INSTALL_DIR。请选择空目录。"
@@ -147,12 +161,43 @@ user_settings.write_text(json.dumps(current, indent=2) + '\n')
 user_settings.chmod(0o600)
 PY
 
+ide_cli=("$CODE_SERVER_BIN" --config "$DATA_DIR/code-server.yaml" --user-data-dir "$DATA_DIR/user-data" --extensions-dir "$DATA_DIR/extensions")
+installed_extensions="$("${ide_cli[@]}" --list-extensions)"
+if [[ -n "$LATEX_WORKSHOP_VSIX" ]]; then
+  python3 - "$LATEX_WORKSHOP_VSIX" <<'PY'
+import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    manifest = json.loads(archive.read('extension/package.json'))
+    if (manifest['publisher'] + '.' + manifest['name']).lower() != 'james-yu.latex-workshop':
+        raise SystemExit('LATEX_WORKSHOP_VSIX 必须是 LaTeX Workshop 的扩展包。')
+PY
+  "${ide_cli[@]}" --install-extension "$LATEX_WORKSHOP_VSIX" --force
+elif ! grep -ixq 'james-yu.latex-workshop' <<< "$installed_extensions"; then
+  (
+    command -v curl >/dev/null || fail "缺少 curl；也可设置 LATEX_WORKSHOP_VSIX 使用本地扩展包。"
+    download_dir="$(mktemp -d "$DATA_DIR/latex-workshop.XXXXXX")"
+    trap 'rm -rf -- "$download_dir"' EXIT
+    vsix="$download_dir/latex-workshop.vsix"
+    curl --fail --silent --show-error --location --max-time 120 --output "$vsix" \
+      https://open-vsx.org/api/james-yu/latex-workshop/10.20.1/file/James-Yu.latex-workshop-10.20.1.vsix \
+      || fail "无法下载 LaTeX Workshop；可设置 LATEX_WORKSHOP_VSIX 后重试。"
+    printf '%s  %s\n' 'f1ba8a6a2269a03b4fa53770e117bf0249b1f2af8366db2a2b816452915163e9' "$vsix" | sha256sum --check --status \
+      || fail "LaTeX Workshop 扩展包校验失败。"
+    "${ide_cli[@]}" --install-extension "$vsix"
+  )
+fi
+installed_extensions="$("${ide_cli[@]}" --list-extensions)"
+grep -ixq 'james-yu.latex-workshop' <<< "$installed_extensions" || fail "LaTeX Workshop 未安装到 code-server 专用目录，右侧 FilePreview 无法预览 PDF。"
+if ! command -v latexmk >/dev/null; then
+  printf '提示：服务 PATH 中未找到 latexmk；编译 LaTeX 请安装 TeX Live 或通过 EXTRA_PATH 指定工具目录。\n' >&2
+fi
+
 for artifact in opencode-ide-chat opencode-ide-integration; do
   artifact_hash="$(sha256sum "$INSTALL_DIR/artifacts/$artifact.vsix" | cut -d' ' -f1)"
   installed_hash=""
   [[ ! -f "$DATA_DIR/$artifact.sha256" ]] || read -r installed_hash < "$DATA_DIR/$artifact.sha256"
   if [[ "$artifact_hash" != "$installed_hash" ]]; then
-    "$CODE_SERVER_BIN" --user-data-dir "$DATA_DIR/user-data" --extensions-dir "$DATA_DIR/extensions" --install-extension "$INSTALL_DIR/artifacts/$artifact.vsix" --force
+    "${ide_cli[@]}" --install-extension "$INSTALL_DIR/artifacts/$artifact.vsix" --force
     printf '%s\n' "$artifact_hash" > "$DATA_DIR/$artifact.sha256"
   else
     printf '%s 未变化，跳过安装。\n' "$artifact"

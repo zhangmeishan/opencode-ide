@@ -29,9 +29,9 @@ flowchart LR
 
 ## UI 与会话
 
-默认中间只有一个原生编辑组，左侧 Explorer 关闭但可以重新打开。Terminal、Output、Problems 使用原生底部面板；多个终端会话通过标题栏下拉菜单切换，不显示占宽度的侧边列表，新终端固定进入底部面板。底部面板与上方编辑器分组独立。选择 PDF、图片等结果文件后，在当前组由对应扩展打开；不自动创建空结果区。
+默认中间只有一个原生编辑组，左侧 Explorer 关闭但可以重新打开。Terminal、Output、Problems 使用原生底部面板；多个终端会话通过标题栏下拉菜单切换，新终端固定进入底部面板。右侧 FilePreview 支持多标签及并排预览。UTF-8 文本、Markdown、常见图片和静态 HTML 的只读预览上限为 5 MiB。Markdown 渲染为排版后的文档，HTML 在沙箱内保留内联样式。PDF 在 FilePreview 中复用 LaTeX Workshop 的只读浏览器查看器及其文件更新和 SyncTeX 机制，走 code-server 同源端口代理，无需创建编辑器标签。
 
-右侧 Secondary Sidebar 提供五个原生标签：OpenCode、Sessions、Todo、Subagents、Modified Files。窄侧栏通过原生溢出菜单显示其余标签。各模块标题栏都有 Quick New Session 和 Settings；Settings 打开独立设置页面，不属于右侧标签。聊天打开、新建、切换和分支均路由到右侧。
+右侧 Secondary Sidebar 提供 OpenCode、Sessions、Todo、Subagents、Modified Files 和 FilePreview 标签。FilePreview 默认固定在末尾，用户可通过原生标签菜单取消固定。窄侧栏通过原生溢出菜单显示其余标签。聊天相关模块标题栏提供 Quick New Session 和 Settings；FilePreview 可返回聊天或刷新文件。Settings 打开独立设置页面。聊天打开、新建、切换和分支均路由到右侧。
 
 每个工作区目录由 Chat 扩展管理一个 `opencode serve`。SDK 调用保留 `directory`，会话引用包括 `workspaceId + dir + sessionId`。服务事件经 SSE、reducer 和 Webview 消息桥更新界面。Todo、Diff 和 Subagents 使用 focused session 状态，不另建一套任务记录。
 
@@ -74,10 +74,10 @@ WebUI 登录、OpenCode 服务商凭据和 VS Code Accounts 是不同概念。Op
 5. 首次合并取较新版本；之后按变化的一侧传播安装、版本变更或卸载。两侧同时改版本时使用安装时间，删除/更新冲突优先删除。
 6. 通过跨窗口锁和原子同步状态文件避免重入。依赖未满足、网络或安装失败会跳过，记录到 OpenCode IDE Output，下轮重试。
 
-`opencode-ide.opencode-ide-chat`、`opencode-ide.opencode-ide-integration` 和旧 `meishan.opencode-enhanced-ui` 不参与同步，包括旧基线记录。部署中清理旧 ID 仅限专属 WebUI 扩展目录。
+`opencode-ide.opencode-ide-chat`、`opencode-ide.opencode-ide-integration` 和旧 `meishan.opencode-enhanced-ui` 不参与同步，包括旧基线记录。部署和开发启动验证 `CODE_SERVER_BIN` 为 Coder code-server；两个 IDE 扩展仅在专用启动器启动的 Web 宿主激活。部署中清理旧 ID 仅限专属 WebUI 扩展目录。
 
 ## 原型与实现边界
 
-[prototype.html](../reference/prototype.html) 是无后端的交互布局示意，用于展示五标签、按需结果和设置入口，不启动服务、不保存真实凭据、不调用模型、不执行代码。实际网页由 code-server 提供。
+[prototype.html](../reference/prototype.html) 是无后端的交互布局示意，用于展示右侧标签、按需结果和设置入口，不启动服务、不保存真实凭据、不调用模型、不执行代码。实际网页由 code-server 提供。
 
 默认示例 `examples/python-demo` 用 Python 标准库生成 JSON 和 HTML 报告，无需额外语言插件。模型请求、工具权限、实际文件修改和特定扩展兼容性需在目标环境单独验收。可复现检查及已知失败见 [testing.md](testing.md)。

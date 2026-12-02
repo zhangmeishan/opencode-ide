@@ -74,7 +74,6 @@ with source.open(encoding="utf-8") as stream:
 total = sum(int(row["amount"]) for row in rows)
 print(json.dumps({"count": len(rows), "total": total}))
 </textarea></section>
-      <section class="editor page" id="resultPane" hidden><h1>演示结果预览</h1><p>此处代表用户主动打开的 Python 输出文件；本页没有执行 Python。</p><pre>{ "count": 6, "total": 150 }</pre><p>实际示例通过 python3 main.py 生成 JSON 和 HTML 报告，在当前编辑组中按需打开。</p></section>
       <section class="editor page settings" id="settingsPane" hidden><h2>OpenCode Settings · 演示</h2><p>实际设置页由右侧齿轮打开，不占右侧标签。演示不读取或保存密钥，请勿输入真实凭据。</p>
         <form id="settingsForm"><label>服务商 ID<input name="provider" value="example-provider"></label><label>API Key<input type="password" disabled placeholder="演示不接受真实 API Key"></label><label>API Base URL<input type="url" value="https://api.example.com/v1"></label><label>默认模型<input value="example-provider/example-model"></label><label>默认 Agent<select><option>build</option><option>plan</option></select></label><button type="submit">演示保存</button><button type="button" id="restartDemo">重启服务（演示）</button></form>
       </section>
@@ -89,6 +88,7 @@ print(json.dumps({"count": len(rows), "total": total}))
         <button role="tab" id="tab-todo" aria-controls="panel-todo" aria-selected="false" data-tab="todo">Todo</button>
         <button role="tab" id="tab-subagents" aria-controls="panel-subagents" aria-selected="false" data-tab="subagents">Subagents</button>
         <button role="tab" id="tab-files" aria-controls="panel-files" aria-selected="false" data-tab="files">Modified Files</button>
+        <button role="tab" id="tab-results" aria-controls="panel-results" aria-selected="false" data-tab="results">FilePreview</button>
       </nav>
       <section class="module" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat"><div id="messages"><div class="message">OpenCode 聊天区域（演示）
 在实际 IDE 中连接模型后，可以查询项目、查看工具执行和处理权限请求。</div></div><form id="composer"><textarea id="prompt" aria-label="演示聊天输入" placeholder="输入示例内容，不会发送给模型"></textarea><small>example-provider / example-model · 演示</small><button type="submit">发送演示消息</button></form></section>
@@ -96,6 +96,7 @@ print(json.dumps({"count": len(rows), "total": total}))
       <section class="module" id="panel-todo" role="tabpanel" aria-labelledby="tab-todo" hidden><h3>Todo</h3><p>演示任务，不代表 Agent 已执行。</p><label><input type="checkbox"> 阅读项目文件</label><p><label><input type="checkbox"> 检查运行结果</label></p></section>
       <section class="module" id="panel-subagents" role="tabpanel" aria-labelledby="tab-subagents" hidden><h3>Subagents</h3><p>当前演示无子任务。实际列表跟随选中会话。</p></section>
       <section class="module" id="panel-files" role="tabpanel" aria-labelledby="tab-files" hidden><h3>Modified Files</h3><p>当前演示未修改磁盘文件。实际列表显示当前会话的变更。</p></section>
+      <section class="module" id="panel-results" role="tabpanel" aria-labelledby="tab-results" hidden><button id="closeResult">返回聊天</button><div id="resultPane" hidden><h3>summary.json · 演示结果</h3><pre>{ "count": 6, "total": 150 }</pre><p>实际示例运行 <code>python3 main.py</code> 生成 JSON 和 HTML 报告；本页不执行程序。</p></div></section>
     </aside>
   </div>
   <footer class="status"><span id="notice" role="status" aria-live="polite">演示：结果默认关闭，聊天只在右侧。</span><button id="syncDemo">↻ Extensions</button></footer>
@@ -108,14 +109,15 @@ print(json.dumps({"count": len(rows), "total": total}))
     document.querySelectorAll('[role="tabpanel"]').forEach(panel => { panel.hidden = panel.id !== 'panel-' + id })
   }
   function showEditor(id) {
-    for (const pane of ['source', 'result', 'settings']) $(pane + 'Pane').hidden = pane !== id
-    $('editorTitle').textContent = { source: 'main.py', result: 'summary.json · 演示', settings: 'OpenCode Settings' }[id]
+    for (const pane of ['source', 'settings']) $(pane + 'Pane').hidden = pane !== id
+    $('editorTitle').textContent = { source: 'main.py', settings: 'OpenCode Settings' }[id]
     $('backSource').hidden = id === 'source'
   }
   document.querySelectorAll('[data-tab]').forEach(button => { button.onclick = () => showTab(button.dataset.tab) })
   document.querySelectorAll('[data-note]').forEach(button => { button.onclick = () => notice(button.dataset.note) })
   $('filesToggle').onclick = () => { $('files').hidden = !$('files').hidden; $('filesToggle').setAttribute('aria-expanded', String(!$('files').hidden)) }
-  $('openResult').onclick = $('resultFile').onclick = () => showEditor('result')
+  $('openResult').onclick = $('resultFile').onclick = () => { $('resultPane').hidden = false; showTab('results') }
+  $('closeResult').onclick = () => showTab('chat')
   $('backSource').onclick = $('sourceFile').onclick = () => showEditor('source')
   $('settingsButton').onclick = () => showEditor('settings')
   let count = 0

@@ -59,8 +59,8 @@ type TimelineProps = {
   diffMode: "unified" | "split"
   historyStatus?: "hidden" | "ready" | "loading"
   messages: SessionMessage[]
-  onCopyAssistantText?: (value: string) => void
-  onCopyUserMessage: (message: SessionMessage) => void
+  onCopyAssistantText?: (value: string) => boolean | void | Promise<boolean>
+  onCopyUserMessage: (message: SessionMessage) => boolean | void | Promise<boolean>
   onForkUserMessage: (message: SessionMessage) => void
   onOpenFileAttachment: (filePath: string) => void
   onPreviewImageAttachment: (image: { src: string; name: string }) => void
@@ -216,8 +216,8 @@ type TimelineBlockViewProps = {
   commands: CommandInfo[]
   compactSkillInvocations: boolean
   diffMode: "unified" | "split"
-  onCopyAssistantText: (value: string) => void
-  onCopyUserMessage: (message: SessionMessage) => void
+  onCopyAssistantText: NonNullable<TimelineProps["onCopyAssistantText"]>
+  onCopyUserMessage: TimelineProps["onCopyUserMessage"]
   onForkUserMessage: (message: SessionMessage) => void
   onOpenFileAttachment: (filePath: string) => void
   onPreviewImageAttachment: (image: { src: string; name: string }) => void
@@ -440,7 +440,7 @@ function PlainTextBlock({ content }: { content: string }) {
   return <div className="oc-partText">{content}</div>
 }
 
-function CopyMessageButton({ className = "", onCopy }: { className?: string; onCopy: () => void }) {
+function CopyMessageButton({ className = "", onCopy }: { className?: string; onCopy: () => boolean | void | Promise<boolean> }) {
   const [copied, setCopied] = React.useState(false)
 
   React.useEffect(() => {
@@ -458,9 +458,8 @@ function CopyMessageButton({ className = "", onCopy }: { className?: string; onC
       aria-label={copied ? "Copied" : "Copy"}
       data-copied={copied ? "true" : undefined}
       data-tooltip={copied ? undefined : "Copy"}
-      onClick={() => {
-        onCopy()
-        setCopied(true)
+      onClick={async () => {
+        if (await onCopy()) setCopied(true)
       }}
     >
       <CopyMessageIcon />

@@ -55,11 +55,6 @@ export class SessionPanelController implements vscode.Disposable {
 
     this.panel.webview.onDidReceiveMessage(
       (message: WebviewMessage) => {
-        if (message?.type === "copyText") {
-          void vscode.env.clipboard.writeText(message.text)
-          return
-        }
-
         if (message?.type === "ready") {
           this.ready = true
           void (async () => {
@@ -255,10 +250,6 @@ export class SessionPanelController implements vscode.Disposable {
   async requestComposerFocus() {
     this.pendingComposerFocus = true
     await this.flushComposerFocus()
-  }
-
-  async runImagePreviewCommand(action: "copy" | "save") {
-    await postToWebview(this.panel.webview, { type: "imagePreviewCommand", action })
   }
 
   async push(force?: boolean, reason?: string) {

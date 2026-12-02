@@ -176,13 +176,17 @@ export function getCursorPosition(root: HTMLElement): number {
 }
 
 export function getSelectionOffsets(root: HTMLElement) {
+  return readComposerSelection(root) ?? { start: 0, end: 0 }
+}
+
+export function readComposerSelection(root: HTMLElement) {
   const selection = window.getSelection()
   if (!selection || selection.rangeCount === 0) {
-    return { start: 0, end: 0 }
+    return undefined
   }
   const range = selection.getRangeAt(0)
   if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) {
-    return { start: 0, end: 0 }
+    return undefined
   }
 
   const startRange = range.cloneRange()

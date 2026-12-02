@@ -28,10 +28,11 @@ import { ToolWritePanel as BaseToolWritePanel } from "../tools/ToolWritePanel"
 import type { VsCodeApi } from "./state"
 import { QuestionBlock } from "./docks"
 
-const WebviewBindingsContext = React.createContext<{ fileRefStatus: Map<string, boolean>; vscode: VsCodeApi } | null>(null)
+type Bindings = { fileRefStatus: Map<string, boolean>; vscode: VsCodeApi; onCopyText?: (text: string) => Promise<boolean> }
+const WebviewBindingsContext = React.createContext<Bindings | null>(null)
 
-export function WebviewBindingsProvider({ fileRefStatus, vscode, children }: { fileRefStatus: Map<string, boolean>; vscode: VsCodeApi; children: React.ReactNode }) {
-  return <WebviewBindingsContext.Provider value={{ fileRefStatus, vscode }}>{children}</WebviewBindingsContext.Provider>
+export function WebviewBindingsProvider({ fileRefStatus, vscode, onCopyText, children }: Bindings & { children: React.ReactNode }) {
+  return <WebviewBindingsContext.Provider value={{ fileRefStatus, vscode, onCopyText }}>{children}</WebviewBindingsContext.Provider>
 }
 
 function useWebviewBindings() {
@@ -246,8 +247,8 @@ export function EmptyState({ title, text, tips }: { title: string; text: string;
 }
 
 export function MarkdownBlock({ content, className = "" }: { content: string; className?: string }) {
-  const { fileRefStatus, vscode } = useWebviewBindings()
-  return <BaseMarkdownBlock fileRefStatus={fileRefStatus} onOpenFile={(filePath, line) => vscode.postMessage({ type: "openFile", filePath, line })} onResolveFileRefs={(refs) => vscode.postMessage({ type: "resolveFileRefs", refs })} content={content} className={className} />
+  const { fileRefStatus, vscode, onCopyText } = useWebviewBindings()
+  return <BaseMarkdownBlock fileRefStatus={fileRefStatus} onOpenFile={(filePath, line) => vscode.postMessage({ type: "openFile", filePath, line })} onResolveFileRefs={(refs) => vscode.postMessage({ type: "resolveFileRefs", refs })} onCopyText={onCopyText} content={content} className={className} />
 }
 
 function AssistantTextBlock({ content, className = "" }: { content: string; className?: string }) {

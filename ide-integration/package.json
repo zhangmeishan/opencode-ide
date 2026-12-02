@@ -12,9 +12,14 @@
   "extensionDependencies": ["opencode-ide.opencode-ide-chat"],
   "activationEvents": ["onStartupFinished", "onWebviewPanel:opencode-ide.results", "onCommand:opencode-ide.syncExtensions"],
   "contributes": {
-    "configurationDefaults": { "workbench.view.alwaysShowHeaderActions": true, "chat.disableAIFeatures": true, "chat.titleBar.signIn.enabled": false },
-    "viewsContainers": { "activitybar": [{ "id": "opencode-ide-projects", "title": "Projects", "icon": "images/projects.svg" }] },
-    "views": { "opencode-ide-projects": [{ "id": "opencode-ide.projectsView", "name": "Projects" }] },
+    "viewsContainers": {
+      "activitybar": [{ "id": "opencode-ide-projects", "title": "Projects", "icon": "images/projects.svg" }],
+      "secondarySidebar": [{ "id": "opencode-ide-results", "title": "FilePreview", "icon": "$(preview)" }]
+    },
+    "views": {
+      "opencode-ide-projects": [{ "id": "opencode-ide.projectsView", "name": "Projects" }],
+      "opencode-ide-results": [{ "id": "opencode-ide.resultsView", "name": "FilePreview", "type": "webview", "visibility": "visible" }]
+    },
     "commands": [
       { "command": "opencode-ide.syncExtensions", "title": "OpenCode IDE: Sync Open VSX Extensions", "icon": "$(sync)" },
       { "command": "opencode-ide.restoreLayout", "title": "OpenCode IDE: Restore Default Layout", "icon": "$(layout)" },
@@ -26,8 +31,8 @@
       { "command": "opencode-ide.openSearch", "title": "OpenCode IDE: Search", "icon": "$(search)" },
       { "command": "opencode-ide.openGit", "title": "OpenCode IDE: Git", "icon": "$(source-control)" },
       { "command": "opencode-ide.openAgent", "title": "OpenCode IDE: Chat", "icon": "$(comment)" },
-      { "command": "opencode-ide.openResult", "title": "OpenCode IDE: Open in Result Group", "icon": "$(open-preview)" },
-      { "command": "opencode-ide.showResults", "title": "OpenCode IDE: Show Result Window", "icon": "$(preview)" },
+      { "command": "opencode-ide.openResult", "title": "OpenCode IDE: Preview in FilePreview", "icon": "$(open-preview)" },
+      { "command": "opencode-ide.showResults", "title": "OpenCode IDE: Show FilePreview", "icon": "$(preview)" },
       { "command": "opencode-ide.equalizeEditors", "title": "OpenCode IDE: Equal Editor Widths" },
       { "command": "opencode-ide.openTerminal", "title": "OpenCode IDE: Terminal", "icon": "$(terminal)" }
     ],
@@ -37,7 +42,9 @@
         { "command": "opencode-ide.openFiles", "when": "view == opencode-ide.projectsView", "group": "navigation@2" },
         { "command": "opencode-ide.openSessions", "when": "view == opencode-ide.projectsView", "group": "navigation@3" },
         { "command": "opencode-ide.openSearch", "when": "view == opencode-ide.projectsView", "group": "navigation@4" },
-        { "command": "opencode-ide.openGit", "when": "view == opencode-ide.projectsView", "group": "navigation@5" }
+        { "command": "opencode-ide.openGit", "when": "view == opencode-ide.projectsView", "group": "navigation@5" },
+        { "command": "opencode-ide.openResult", "when": "view == opencode-ide.resultsView", "group": "navigation@1" },
+        { "command": "opencode-ide.showResults", "when": "view == opencode-ide-chat.sessionView", "group": "navigation@20" }
       ],
       "explorer/context": [{ "command": "opencode-ide.openResult", "when": "!explorerResourceIsFolder", "group": "navigation@20" }],
       "editor/title": [{ "command": "opencode-ide.openResult", "group": "2_split@20" }]

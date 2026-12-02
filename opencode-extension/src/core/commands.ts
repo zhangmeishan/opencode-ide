@@ -87,17 +87,6 @@ export function commands(
 
       await vscode.window.showErrorMessage(`OpenCode UI environment check failed on ${host}: ${result.message}`)
     }),
-    vscode.commands.registerCommand("opencode-ide-chat.copyImagePreview", async () => {
-      await sessionView.runImagePreviewCommand("copy")
-    }),
-    vscode.commands.registerCommand("opencode-ide-chat.copySelectedText", async (context?: { opencodeSelectedText?: string }) => {
-      if (typeof context?.opencodeSelectedText === "string" && context.opencodeSelectedText) {
-        await vscode.env.clipboard.writeText(context.opencodeSelectedText)
-      }
-    }),
-    vscode.commands.registerCommand("opencode-ide-chat.saveImagePreview", async () => {
-      await sessionView.runImagePreviewCommand("save")
-    }),
     vscode.commands.registerCommand("opencode-ide-chat.newSession", async (item?: WorkspaceItem) => {
       const rt = item?.runtime ?? firstRuntime(mgr)
 

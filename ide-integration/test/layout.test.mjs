@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { shouldInitialize, requiresSplit, resultOpenOptions } from "../src/layout-policy.cjs"
+import { readFile } from "node:fs/promises"
+import { shouldInitialize } from "../src/layout-policy.cjs"
 
 test("layout initializes once without overriding restored workspace geometry", () => {
   assert.equal(shouldInitialize(true, undefined), true)
@@ -9,9 +10,9 @@ test("layout initializes once without overriding restored workspace geometry", (
   assert.equal(shouldInitialize(false, undefined), false)
 })
 
-test("results use the active editor group without forcing an extra group", () => {
-  assert.equal(requiresSplit(1), true)
-  assert.equal(requiresSplit(2), false)
-  assert.equal(requiresSplit(3), false)
-  assert.deepEqual(resultOpenOptions(), { viewColumn: -1, preview: false, preserveFocus: true })
+test("results are contributed as a webview in the secondary sidebar", async () => {
+  const { contributes } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"))
+  const container = contributes.viewsContainers.secondarySidebar.find(item => item.id === "opencode-ide-results")
+  assert.ok(container)
+  assert.equal(contributes.views[container.id].find(view => view.id === "opencode-ide.resultsView")?.type, "webview")
 })

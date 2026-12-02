@@ -9,7 +9,7 @@ export function dispatchHostMessage(message: HostMessage, handlers: {
   onErrorMessage?: (message: string) => void
   onFileSearchResults: (payload: { requestID: string; query: string; results: ComposerPathResult[] }) => void
   onFocusComposer: () => void
-  onRestoreComposer: (payload: { parts: import("../../../bridge/types").ComposerPromptPart[] }) => void
+  onRestoreComposer: (payload: Extract<HostMessage, { type: "restoreComposer" }>) => void
   onShellCommandSucceeded: () => void
   setPendingMcpActions: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
   setState: React.Dispatch<React.SetStateAction<AppState>>
@@ -192,7 +192,7 @@ export function useHostMessages({
   onErrorMessage?: (message: string) => void
   onFileSearchResults: (payload: { requestID: string; query: string; results: ComposerPathResult[] }) => void
   onFocusComposer: () => void
-  onRestoreComposer: (payload: { parts: import("../../../bridge/types").ComposerPromptPart[] }) => void
+  onRestoreComposer: (payload: Extract<HostMessage, { type: "restoreComposer" }>) => void
   onShellCommandSucceeded: () => void
   setPendingMcpActions: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
   setState: React.Dispatch<React.SetStateAction<AppState>>

@@ -52,17 +52,3 @@ test("declares deletion in the manifest and exposes it on shared and unshared si
   assert.match(entry.when, /viewItem == session\b/)
   assert.match(entry.when, /viewItem == session-shared/)
 })
-
-test("exposes selected transcript text in a dedicated Copy context command", () => {
-  const manifest = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"))
-  const entry = manifest.contributes.menus["webview/context"].find((item: { command: string }) => item.command === "opencode-ide-chat.copySelectedText")
-  assert.ok(entry)
-  assert.match(entry.when, /webviewSection == 'transcript'/)
-  assert.match(entry.when, /opencodeHasSelection/)
-  const shortcut = manifest.contributes.keybindings?.find((item: { command: string }) => item.command === "opencode-ide-chat.copySelectedText")
-  assert.ok(shortcut)
-  assert.equal(shortcut.key, "ctrl+c")
-  assert.equal(shortcut.mac, "cmd+c")
-  assert.match(shortcut.when, /webviewFocus/)
-  assert.match(shortcut.when, /opencodeHasSelection/)
-})

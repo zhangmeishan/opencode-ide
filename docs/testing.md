@@ -80,11 +80,13 @@ node scripts/check-tabs.mjs
 unset OPENCODE_IDE_USERNAME OPENCODE_IDE_PASSWORD
 ```
 
-已安装其他 Chromium 时可设置 `CHROMIUM_PATH=/absolute/path/to/chrome`。浏览器输出截图/报告在被忽略的 `test-results/`。`smoke-browser.mjs` 检查登录、单编辑组、取消结果选择、新建会话仍在右侧、文件上下文与刷新；`check-tabs.mjs` 检查 Accounts 隐藏、五标签、右侧 Quick New Session、设置齿轮和服务商列表。首次工作区需要授予 Workspace Trust。
+已安装其他 Chromium 时可设置 `CHROMIUM_PATH=/absolute/path/to/chrome`。浏览器输出截图/报告在被忽略的 `test-results/`。`smoke-browser.mjs` 检查登录、单编辑组、取消结果选择、新建会话仍在右侧、文件上下文与刷新；`check-tabs.mjs` 检查 Accounts 隐藏、FilePreview 固定在第六个标签、右侧 Quick New Session、设置齿轮和服务商列表。首次工作区需要授予 Workspace Trust。
 
 这些检查可能创建空 OpenCode 会话；请对测试项目运行。若要同时隔离 CLI 的全局数据，可设置临时的 `XDG_CONFIG_HOME`、`XDG_DATA_HOME`、`XDG_CACHE_HOME`。默认扩展同步会访问当前用户 SSH 目录；测试实例可设置 `VSCODE_AGENT_FOLDER=/path/to/nonexistent-test-ssh` 禁用发现。
 
-默认工作区是 `examples/python-demo`。先运行 `python3 examples/python-demo/main.py`，再设置 `OPENCODE_IDE_TEST_RESULT=1 npm run test:browser`，可额外验证生成的 `summary.json` 在当前编辑组打开。`npm test` 也会在临时目录验证示例统计和报告内容。
+默认工作区是 `examples/python-demo`。先运行 `python3 examples/python-demo/main.py`，再设置 `OPENCODE_IDE_TEST_RESULT=1 npm run test:browser`，可验证 JSON 和 HTML 同时显示在右侧以及右键保留文本选区。使用临时工作区时可通过 `OPENCODE_IDE_TEST_RESULT_PATH` 指定 `summary.json` 的绝对路径。要验证右侧 PDF、书签和双向 SyncTeX，在测试工作区复制 `ide-integration/test/synctex-fixture.tex`，运行 `latexmk -pdf -synctex=1 synctex-fixture.tex`，并把 `OPENCODE_IDE_TEST_PDF_PATH` 设为生成的 PDF 的绝对路径。再设置 `OPENCODE_IDE_TEST_PDF_REBUILD=1`，可在本机临时工作区验证实际重编译与手动刷新都保留第 2 页。测试实例需要安装 LaTeX Workshop 10.20.1 或兼容版本。
+
+聊天剪贴板可在隔离实例中验证：将测试工作区的 `opencode-ide-chat.opencodePath` 指向 `opencode-extension/test/e2e/fixtures/bin/opencode` 的绝对路径，打开该工作区后运行 `node scripts/check-chat-clipboard.mjs`。测试会点击模型回复和图片的右键菜单，读取浏览器剪贴板，并检查图片下载，不调用真实模型。
 
 ## 原型验收
 
@@ -92,7 +94,7 @@ unset OPENCODE_IDE_USERNAME OPENCODE_IDE_PASSWORD
 npm run test:prototype
 ```
 
-本地打开 `reference/prototype.html`，检查五标签、新会话、设置页面和按需打开/关闭结果。页面持续标注“布局演示”，不产生网络请求或真实模型响应。浏览器尺寸变窄时验证标签栏可滚动。
+本地打开 `reference/prototype.html`，检查右侧六个标签、新会话、设置页面和按需打开/关闭结果。页面持续标注“布局演示”，不产生网络请求或真实模型响应。浏览器尺寸变窄时验证标签栏可滚动。
 
 ## 发布前检查
 

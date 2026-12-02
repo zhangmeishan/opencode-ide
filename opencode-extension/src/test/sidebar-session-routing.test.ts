@@ -7,6 +7,7 @@ import type { WorkspaceManager } from "../core/workspace"
 import type { FocusedSessionStore } from "../sidebar/focused"
 import { SessionViewProvider } from "../sidebar/session-view-provider"
 import { SessionPanelSerializer } from "../panel/serializer"
+import { buildExplorerSeed } from "../core/launch-context"
 
 const ref: SessionPanelRef = { workspaceId: "file:///workspace", dir: "/workspace", sessionId: "session-a" }
 const parts: ComposerPromptPart[] = [{ type: "text", text: "@main.tex" }]
@@ -50,7 +51,7 @@ test("opening a session selects the right sidebar session and queues context unt
   assert.deepEqual(messages, [])
   state.onMessage({ type: "ready" })
   await new Promise(resolve => setTimeout(resolve, 0))
-  assert.deepEqual(messages, [{ type: "restoreComposer", parts }, { type: "focusComposer" }])
+  assert.deepEqual(messages, [{ type: "restoreComposer", parts, insertAtCursor: true }])
   provider.dispose()
 })
 
@@ -64,14 +65,14 @@ test("switching sessions discards pending context from the previous session", as
   provider.dispose()
 })
 
-test("image preview actions are sent to the sidebar conversation", async () => {
-  const { provider, messages } = harness()
-  await provider.runImagePreviewCommand("copy")
-  await provider.runImagePreviewCommand("save")
-  assert.deepEqual(messages, [
-    { type: "imagePreviewCommand", action: "copy" },
-    { type: "imagePreviewCommand", action: "save" },
-  ])
+test("Explorer file context uses the same caret-insertion message without moving focus to the end", async () => {
+  const { provider, state, messages } = harness()
+  state.currentRef = ref
+  state.ready = true
+  const seed = buildExplorerSeed({ workspaceId: ref.workspaceId, workspaceDir: ref.dir, filePaths: ["/workspace/data.csv", "/workspace/README.md"] })
+  assert.ok(seed)
+  await provider.open(ref, seed.parts)
+  assert.deepEqual(messages, [{ type: "restoreComposer", parts: seed.parts, insertAtCursor: true }])
   provider.dispose()
 })
 

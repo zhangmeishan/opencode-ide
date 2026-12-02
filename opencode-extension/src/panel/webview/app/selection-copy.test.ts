@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { bindSelectionCopy } from "./selection-copy"
+import { bindSelectionCopy, writeTextClipboard } from "./selection-copy"
 
 test("copies arbitrary selected text through the host for shortcuts and native Copy events", () => {
   const target = new EventTarget()
@@ -41,4 +41,33 @@ test("preserves cut, paste, and modified shortcuts", () => {
   }
   assert.deepEqual(copied, [])
   dispose()
+})
+
+test("right mouse down keeps the selection and supplies the clicked menu with its original text", () => {
+  const target = new EventTarget()
+  let selection = "selected before menu focus"
+  let contextText: string | undefined
+  const dispose = bindSelectionCopy(target, () => selection, () => {}, text => { contextText = text })
+  const mouseDown = (button: number) => Object.assign(new Event("mousedown", { cancelable: true }), { button })
+  const unselected = mouseDown(0)
+  target.dispatchEvent(unselected)
+  assert.equal(unselected.defaultPrevented, false)
+  const right = mouseDown(2)
+  target.dispatchEvent(right)
+  assert.equal(right.defaultPrevented, true)
+  selection = ""
+  target.dispatchEvent(new Event("contextmenu"))
+  assert.equal(contextText, "selected before menu focus")
+  target.dispatchEvent(mouseDown(2))
+  target.dispatchEvent(new Event("contextmenu"))
+  assert.equal(contextText, "")
+  dispose()
+})
+
+test("clipboard writes preserve the selected text and fall back when the browser rejects a write", async () => {
+  const writes: string[] = []
+  const text = "  selected\n模型回复"
+  await writeTextClipboard(text, async value => { writes.push(value); throw new Error("Denied") }, value => { writes.push(value); return true })
+  assert.deepEqual(writes, [text, text])
+  await assert.rejects(writeTextClipboard(text, undefined, () => false), /clipboard/i)
 })

@@ -1,5 +1,5 @@
 import React from "react"
-import type { ComposerPathResult, ComposerPromptPart, SessionBootstrap } from "../../../bridge/types"
+import type { ComposerPathResult, HostMessage, SessionBootstrap } from "../../../bridge/types"
 import type { QuestionRequest, SessionMessage } from "../../../core/sdk"
 import { ChildMessagesContext, ChildSessionsContext, WorkspaceDirContext } from "./contexts"
 import { answerKey, PermissionDock, QuestionDock, RetryStatus, SubagentFooter, SubagentNavigation } from "./docks"
@@ -16,9 +16,10 @@ import { agentColorClass, composerIdentity, composerMetrics, composerSelection, 
 import { buildComposerSubmitParts, composerMentionAgentOverride } from "./composer-mentions"
 import { ComposerFooter } from "./composer-footer"
 import { absorbFileSelectionSuffix, composerMentions as mentionsFromParts, composerPartsEqual, composerText, deleteStructuredRange, emptyComposerParts, ensureTextPart, replaceRangeWithMention, replaceRangeWithText } from "./composer-editor"
-import { getSelectionOffsets, parseComposerEditor, renderComposerEditor, setCursorPosition, setSelectionOffsets, syncComposerPillSelection } from "./composer-editor-dom"
+import { getSelectionOffsets, parseComposerEditor, readComposerSelection, renderComposerEditor, setCursorPosition, setSelectionOffsets, syncComposerPillSelection } from "./composer-editor-dom"
 import { ComposerHistory, composerHistoryAction } from "./composer-history"
-import { bindSelectionCopy } from "./selection-copy"
+import { bindSelectionCopy, writeTextClipboard } from "./selection-copy"
+import { ChatContextMenu, type ChatMenu } from "./context-menu"
 import { isCompletedSlashCommand, resolveComposerAutocompleteAction, resolveComposerSlashAction } from "./composer-actions"
 import { collectDroppedFilePaths, shouldHandleComposerFileDrop } from "./composer-drop"
 import { autocompleteItemView, buildComposerMenuItems, mentionForQuery } from "./composer-menu"
@@ -27,7 +28,7 @@ import { composerEnterIntent, composerTabIntent, cycleAgentName, isShortcutTarge
 import { HIDDEN_CODEX_TODO_DOCK_STATE, nextCodexTodoDockState, sameCodexTodoDockState, type CodexTodoDockState } from "./codex-todo-dock-state"
 import { buildModelPickerRecoveryActions, buildModelPickerSections, ModelPicker } from "./model-picker"
 import { buildComposerHostMessage } from "./composer-submit"
-import { mergeRestoredComposerParts, restoredComposerCursor } from "./composer-seed"
+import { insertComposerContext, mergeRestoredComposerParts } from "./composer-seed"
 import { activeChildSessionId } from "./session-navigation"
 import { captureCommandPromptInvocations, consumeFailedCommandPrompt, shouldTrackCommandPromptInvocation, type CommandPromptInvocation } from "./command-prompt"
 import { CodexTodoPopover } from "./codex-todo-popover"
@@ -81,6 +82,19 @@ export function App() {
   const [sidePanelTab, setSidePanelTab] = React.useState<null | "context">(null)
   const [contextPanelClosing, setContextPanelClosing] = React.useState(false)
   const [previewImage, setPreviewImage] = React.useState<PreviewImage | null>(null)
+  const [chatMenu, setChatMenu] = React.useState<ChatMenu | null>(null)
+  const [clipboardError, setClipboardError] = React.useState("")
+  const closeChatMenu = React.useCallback(() => setChatMenu(null), [])
+  const copyChatText = React.useCallback(async (text: string) => {
+    setClipboardError("")
+    try {
+      await writeTextClipboard(text)
+      return true
+    } catch {
+      setClipboardError("Copy failed. Check your browser's clipboard permissions and try again.")
+      return false
+    }
+  }, [])
   const [skillPickerOpen, setSkillPickerOpen] = React.useState(false)
   const [skillPickerSelectedIndex, setSkillPickerSelectedIndex] = React.useState(0)
   const [codexTodoCollapsed, setCodexTodoCollapsed] = React.useState(false)
@@ -93,6 +107,7 @@ export function App() {
   const themePickerRef = React.useRef<HTMLDivElement | null>(null)
   const sessionPickerRef = React.useRef<HTMLDivElement | null>(null)
   const composerCursorRef = React.useRef<number | { start: number; end: number } | null>(null)
+  const lastComposerSelection = React.useRef<{ start: number; end: number } | undefined>(undefined)
   const composerCursorTimerRef = React.useRef<number | undefined>(undefined)
   const composerHistoryRef = React.useRef<ComposerHistory | null>(null)
   const composerHistorySessionRef = React.useRef("")
@@ -485,7 +500,8 @@ export function App() {
   }, [composerAutocomplete, composerMode, skillPickerOpen])
 
   const commitComposerInput = React.useCallback((input: HTMLElement, source: "input" | "passive") => {
-    const selection = getSelectionOffsets(input)
+    const selection = readComposerSelection(input) ?? lastComposerSelection.current ?? { start: 0, end: 0 }
+    lastComposerSelection.current = selection
     const rawParts = ensureTextPart(parseComposerEditor(input))
     const normalized = absorbFileSelectionSuffix(rawParts)
     const composerParts = ensureTextPart(normalized.parts)
@@ -538,6 +554,7 @@ export function App() {
   const restoreComposerCursor = React.useCallback((value: string, cursor: number) => {
     window.clearTimeout(composerCursorTimerRef.current)
     composerCursorRef.current = cursor
+    lastComposerSelection.current = { start: cursor, end: cursor }
     composerCursorTimerRef.current = window.setTimeout(() => {
       composerCursorTimerRef.current = undefined
       const input = composerRef.current
@@ -577,10 +594,18 @@ export function App() {
     composerAutocomplete.close()
   }, [activeAutocomplete, closeSkillPicker, composerAutocomplete, restoreComposerCursor, setComposerState, skillPickerOpen, state.composerParts])
 
-  const onRestoreComposer = React.useCallback((payload: { parts: ComposerPromptPart[] }) => {
+  const onRestoreComposer = React.useCallback((payload: Extract<HostMessage, { type: "restoreComposer" }>) => {
+    if (payload.insertAtCursor) {
+      const input = composerRef.current
+      const selection = input && document.hasFocus() && document.activeElement === input ? readComposerSelection(input) : undefined
+      const next = insertComposerContext(state.composerParts, payload.parts, (selection ?? lastComposerSelection.current)?.end)
+      const result = setComposerState(next.parts, "")
+      restoreComposerCursor(result.draft, next.cursor)
+      return
+    }
     const parts = mergeRestoredComposerParts(state.composerParts, payload.parts)
     const result = setComposerState(parts, "")
-    restoreComposerCursor(result.draft, restoredComposerCursor(parts))
+    restoreComposerCursor(result.draft, result.draft.length)
   }, [restoreComposerCursor, setComposerState, state.composerParts])
 
   const onFocusComposer = React.useCallback(() => {
@@ -590,12 +615,14 @@ export function App() {
         return
       }
 
-      const cursor = state.draft.length
+      const end = state.draft.length
+      const previous = lastComposerSelection.current
+      const selection = previous ? { start: Math.min(previous.start, end), end: Math.min(previous.end, end) } : { start: end, end }
       input.focus()
-      setCursorPosition(input, cursor)
+      setSelectionOffsets(input, selection)
       resizeComposer(input)
       ensureComposerCursorVisible(input)
-      syncComposerInput(state.draft, cursor, cursor, "passive")
+      syncComposerInput(state.draft, selection.start, selection.end, "passive")
     }, 0)
   }, [blocked, leaderPending, state.bootstrap.status, state.draft, syncComposerInput])
 
@@ -751,6 +778,7 @@ export function App() {
     }
 
     const onPointerDown = (event: MouseEvent) => {
+      if (event.defaultPrevented) return
       const target = event.target
       if (target instanceof Node && modelPickerRef.current?.contains(target)) {
         return
@@ -791,6 +819,7 @@ export function App() {
     const sessionKey = JSON.stringify([state.bootstrap.sessionRef.workspaceId, state.bootstrap.sessionRef.dir, state.bootstrap.sessionRef.sessionId])
     if (!composerHistoryRef.current || composerHistorySessionRef.current !== sessionKey) {
       window.clearTimeout(composerCursorTimerRef.current)
+      lastComposerSelection.current = undefined
       composerHistoryRef.current = new ComposerHistory(next)
       composerHistorySessionRef.current = sessionKey
     } else {
@@ -803,7 +832,9 @@ export function App() {
     }
     const cursor = composerCursorRef.current
     if (cursor !== null) {
-      setSelectionOffsets(input, typeof cursor === "number" ? { start: cursor, end: cursor } : cursor)
+      const selection = typeof cursor === "number" ? { start: cursor, end: cursor } : cursor
+      setSelectionOffsets(input, selection)
+      lastComposerSelection.current = selection
       composerCursorRef.current = null
     }
     resizeComposer(input)
@@ -817,7 +848,18 @@ export function App() {
       return active.value.slice(active.selectionStart ?? 0, active.selectionEnd ?? 0)
     }
     return window.getSelection()?.toString() ?? ""
-  }, (text) => vscode.postMessage({ type: "copyText", text })), [])
+  }, (text) => { void copyChatText(text) }, (text, event) => {
+    const transcript = timelineRef.current
+    if (!transcript || !(event.target instanceof Node) || !transcript.contains(event.target)) return
+    const mouse = event as MouseEvent
+    const bounds = event.target instanceof Element ? event.target.getBoundingClientRect() : transcript.getBoundingClientRect()
+    event.preventDefault()
+    setChatMenu(text ? {
+      x: mouse.clientX || bounds.left,
+      y: mouse.clientY || bounds.bottom,
+      actions: [{ label: "Copy", run: () => { void copyChatText(text) } }],
+    } : null)
+  }), [copyChatText])
 
   React.useEffect(() => {
     const syncSelection = () => {
@@ -825,6 +867,8 @@ export function App() {
       if (!input) {
         return
       }
+      const selection = readComposerSelection(input)
+      if (selection && document.activeElement === input) lastComposerSelection.current = selection
       syncComposerPillSelection(input)
     }
 
@@ -1053,43 +1097,28 @@ export function App() {
 
   const closePreviewImage = React.useCallback(() => {
     setPreviewImage(null)
+    setChatMenu(null)
   }, [])
 
-  const copyPreviewImage = React.useCallback(() => {
-    if (!previewImage) {
-      return
-    }
-    void copyImageToClipboard(previewImage.src)
-      .catch(() => {})
+  const openImageMenu = React.useCallback((event: React.MouseEvent<HTMLImageElement>) => {
+    if (!previewImage) return
+    event.preventDefault()
+    const bounds = event.currentTarget.getBoundingClientRect()
+    setChatMenu({
+      x: event.clientX || bounds.left,
+      y: event.clientY || bounds.bottom,
+      actions: [
+        { label: "Copy Image", run: () => {
+          setClipboardError("")
+          void copyImageToClipboard(previewImage.src).catch(() => setClipboardError("Could not copy this image. Check clipboard permissions or use Save Image."))
+        } },
+        { label: "Save Image", run: () => {
+          setClipboardError("")
+          void saveImageFromPreview(previewImage.src, previewImage.name).catch(() => setClipboardError("Could not save this image. The image server may block downloads."))
+        } },
+      ],
+    })
   }, [previewImage])
-
-  const savePreviewImage = React.useCallback(() => {
-    if (!previewImage) {
-      return
-    }
-    saveImageFromPreview(previewImage.src, previewImage.name)
-  }, [previewImage])
-
-  React.useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const message = event.data
-      if (message?.type !== "imagePreviewCommand") {
-        return
-      }
-
-      if (message.action === "copy") {
-        copyPreviewImage()
-        return
-      }
-
-      if (message.action === "save") {
-        savePreviewImage()
-      }
-    }
-
-    window.addEventListener("message", handler)
-    return () => window.removeEventListener("message", handler)
-  }, [copyPreviewImage, savePreviewImage])
 
   const postNewSession = React.useCallback(() => {
     vscode.postMessage({ type: "newSessionInPlace" })
@@ -1270,20 +1299,12 @@ export function App() {
 
   const copyUserMessage = React.useCallback((message: SessionMessage) => {
     const value = visibleUserMessageText(message)
-    if (!value.trim()) {
-      return
-    }
-
-    void copyText(value)
-  }, [])
+    return value.trim() ? copyChatText(value) : false
+  }, [copyChatText])
 
   const copyAssistantText = React.useCallback((value: string) => {
-    if (!value.trim()) {
-      return
-    }
-
-    void copyText(value)
-  }, [])
+    return value.trim() ? copyChatText(value) : false
+  }, [copyChatText])
 
   const forkUserMessage = React.useCallback((message: SessionMessage) => {
     vscode.postMessage({ type: "messageAction", action: "forkUserMessage", messageID: message.info.id })
@@ -1709,21 +1730,11 @@ export function App() {
     <WorkspaceDirContext.Provider value={state.bootstrap.sessionRef.dir || ""}>
       <ChildMessagesContext.Provider value={state.snapshot.childMessages}>
         <ChildSessionsContext.Provider value={state.snapshot.childSessions}>
-          <WebviewBindingsProvider fileRefStatus={fileRefStatus} vscode={vscode}>
+          <WebviewBindingsProvider fileRefStatus={fileRefStatus} vscode={vscode} onCopyText={copyChatText}>
             <div className="oc-shell" data-oc-theme={panelTheme} data-oc-color={resolvePanelColorSchemeValue(state.snapshot.display.panelColorScheme)}>
               <main
                 ref={timelineRef}
                 className="oc-transcript"
-                data-vscode-context={JSON.stringify({ webviewSection: "transcript", preventDefaultContextMenuItems: true })}
-                onContextMenuCapture={(event) => {
-                  const text = window.getSelection()?.toString() ?? ""
-                  event.currentTarget.dataset.vscodeContext = JSON.stringify({
-                    webviewSection: "transcript",
-                    opencodeHasSelection: !!text,
-                    opencodeSelectedText: text,
-                    preventDefaultContextMenuItems: true,
-                  })
-                }}
               >
                 <div className="oc-transcriptInner">
                   <Timeline
@@ -2000,7 +2011,8 @@ export function App() {
                             ensureComposerCursorVisible(input)
                             syncComposerInput(state.draft, selection.start, selection.end, "passive")
                           }}
-                          onMouseUp={() => {
+                          onMouseUp={(event) => {
+                            if (event.button !== 0) return
                             const input = composerRef.current
                             if (!input) {
                               return
@@ -2019,7 +2031,8 @@ export function App() {
                             ensureComposerCursorVisible(input)
                             syncComposerInput(state.draft, selection.start, selection.end, "passive")
                           }}
-                          onBlur={() => {
+                           onBlur={(event) => {
+                             lastComposerSelection.current = readComposerSelection(event.currentTarget) ?? lastComposerSelection.current
                             setComposerFocused(false)
                             if (composingRef.current && composerRef.current) {
                               commitComposerInput(composerRef.current, "input")
@@ -2308,7 +2321,14 @@ export function App() {
               <ImagePreviewOverlay
                 image={previewImage}
                 onClose={closePreviewImage}
+                onContextMenu={openImageMenu}
               />
+            ) : null}
+            {chatMenu ? <ChatContextMenu menu={chatMenu} onClose={closeChatMenu} /> : null}
+            {clipboardError ? (
+              <div className="oc-clipboardError" role="alert" onClick={() => setClipboardError("")}>
+                {clipboardError}
+              </div>
             ) : null}
           </div>
           </WebviewBindingsProvider>
@@ -2322,23 +2342,6 @@ function visibleUserMessageText(message: SessionMessage) {
   return message.parts
     .flatMap((part) => part.type === "text" && !part.synthetic ? [part.text] : [])
     .join("")
-}
-
-function copyText(value: string) {
-  const clipboard = window.navigator?.clipboard
-  if (clipboard?.writeText) {
-    return clipboard.writeText(value)
-  }
-
-  const input = document.createElement("textarea")
-  input.value = value
-  input.setAttribute("readonly", "")
-  input.className = "oc-copyScratchpad"
-  document.body.appendChild(input)
-  input.select()
-  document.execCommand("copy")
-  document.body.removeChild(input)
-  return Promise.resolve()
 }
 
 function normalizeInitialWebviewState(value: InitialWebviewState | SessionBootstrap["sessionRef"] | null | undefined): InitialWebviewState {

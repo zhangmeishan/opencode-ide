@@ -214,7 +214,7 @@ export function absorbFileSelectionSuffix(parts: ComposerEditorPart[], allowTerm
   }
 }
 
-function replaceRange(parts: ComposerEditorPart[], start: number, end: number, insert: ComposerEditorPart[]) {
+export function replaceRange(parts: ComposerEditorPart[], start: number, end: number, insert: ComposerEditorPart[]) {
   const next: ComposerEditorPart[] = []
 
   for (const part of normalizeComposerParts(parts)) {

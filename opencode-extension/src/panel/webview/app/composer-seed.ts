@@ -1,6 +1,6 @@
 import { formatComposerFileContent } from "../lib/composer-file-selection"
 import type { ComposerPromptPart } from "../../../bridge/types"
-import { composerMentions, composerText, ensureTextPart } from "./composer-editor"
+import { composerMentions, composerText, ensureTextPart, replaceRange } from "./composer-editor"
 import type { ComposerEditorPart } from "./state"
 
 export function promptPartsToComposerParts(parts: ComposerPromptPart[]): ComposerEditorPart[] {
@@ -62,9 +62,18 @@ export function mergeRestoredComposerParts(current: ComposerEditorPart[], restor
   if (!hasStructuredParts(restored)) {
     return promptPartsToComposerParts(restored)
   }
+  return insertComposerContext(current, restored).parts
+}
 
-  let next = ensureTextPart(current)
+export function insertComposerContext(current: ComposerEditorPart[], restored: ComposerPromptPart[], offset?: number) {
+  const next = ensureTextPart(current)
+  const draft = composerText(next)
+  let cursor = Math.max(0, Math.min(offset ?? draft.length, draft.length))
+  const pill = next.find(part => part.type !== "text" && part.start < cursor && cursor < part.end)
+  if (pill) cursor = pill.end
   const seen = new Set(composerMentions(next).map(mentionKey))
+  const insert: ComposerEditorPart[] = []
+  const spacer = { type: "text", content: " ", start: 0, end: 0 } as const
 
   for (const part of promptPartsToComposerParts(restored)) {
     if (part.type === "text") {
@@ -77,29 +86,21 @@ export function mergeRestoredComposerParts(current: ComposerEditorPart[], restor
     }
 
     seen.add(key)
-    next = appendPart(next, part)
+    if (insert.length || (cursor > 0 && !/\s/.test(draft[cursor - 1]!))) insert.push(spacer)
+    insert.push(part)
   }
 
-  return ensureTextPart(next)
+  if (!insert.length) return { parts: next, cursor }
+  const hasFollowingSpace = draft[cursor] === " "
+  if (!hasFollowingSpace) insert.push(spacer)
+  return {
+    parts: replaceRange(next, cursor, cursor, insert),
+    cursor: cursor + composerText(insert).length + Number(hasFollowingSpace),
+  }
 }
 
 function hasStructuredParts(parts: ComposerPromptPart[]) {
   return parts.some((part) => part.type !== "text" && part.type !== "image")
-}
-
-function appendPart(parts: ComposerEditorPart[], part: Exclude<ComposerEditorPart, { type: "text" }>) {
-  const next = ensureTextPart(parts).map((item) => ({ ...item }))
-  const last = next[next.length - 1]
-
-  if (!last || last.type !== "text") {
-    next.push({ type: "text", content: " ", start: 0, end: 0 })
-  } else if (last.content.length > 0 && !/\s$/.test(last.content)) {
-    next[next.length - 1] = { ...last, content: `${last.content} ` }
-  }
-
-  next.push({ ...part, start: 0, end: 0 })
-  next.push({ type: "text", content: " ", start: 0, end: 0 })
-  return ensureTextPart(next)
 }
 
 function mentionKey(part: ReturnType<typeof composerMentions>[number]) {
@@ -124,8 +125,4 @@ function editorPartKey(part: Exclude<ComposerEditorPart, { type: "text" }>) {
   }
 
   return `file:${part.path}:${part.kind ?? "file"}:${part.selection?.startLine ?? ""}:${part.selection?.endLine ?? ""}`
-}
-
-export function restoredComposerCursor(parts: ComposerEditorPart[]) {
-  return composerText(parts).length
 }

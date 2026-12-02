@@ -10,9 +10,12 @@
   "terminal.integrated.defaultLocation": "view",
   "terminal.integrated.tabs.enabled": false,
   "chat.disableAIFeatures": true,
+  "chat.titleBar.signIn.enabled": false,
   "window.title": "${activeEditorShort}${separator}${rootName}${separator}OpenCode IDE",
   "window.commandCenter": true,
   "files.autoSave": "off",
+  "latex-workshop.view.pdf.tab.editorGroup": "current",
+  "latex-workshop.view.pdf.internal.synctex.keybinding": "double-click",
   "opencode-ide.initializeLayout": true,
   "telemetry.telemetryLevel": "off"
 }

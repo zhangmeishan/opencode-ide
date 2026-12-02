@@ -1,0 +1,26 @@
+body { display: flex; flex-direction: column; height: 100dvh; margin: 0; padding: 0 8px; overflow: hidden; color: var(--vscode-foreground); font-family: var(--vscode-font-family); }
+[hidden] { display: none !important; }
+.toolbar, #tabs, .file-header { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+#tabs { flex-wrap: nowrap; overflow-x: auto; padding: 2px; }
+button { flex-shrink: 0; cursor: pointer; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: 0; border-radius: 3px; padding: 4px 8px; }
+button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+button:disabled { cursor: default; opacity: .5; }
+[role="tab"] { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[aria-selected="true"] { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+#previews { flex: 1; min-height: 0; }
+#previews.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px; overflow: auto; }
+.preview { min-width: 0; border: 1px solid var(--vscode-panel-border); padding: 6px; }
+#previews:not(.compare) .preview { display: flex; flex-direction: column; box-sizing: border-box; height: 100%; }
+#previews:not(.compare) .content { flex: 1; min-height: 0; overflow: auto; }
+.file-header h2 { flex: 1; margin: 0; font-size: 1.05em; overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; background: var(--vscode-textCodeBlock-background); font-family: var(--vscode-editor-font-family); }
+img { max-width: 100%; height: auto; }
+.markdown { line-height: 1.55; overflow-wrap: anywhere; overflow-x: auto; }
+.markdown :is(h1, h2) { border-bottom: 1px solid var(--vscode-panel-border); padding-bottom: .25em; }
+.markdown a { color: var(--vscode-textLink-foreground); }
+.markdown code { font-family: var(--vscode-editor-font-family); }
+.markdown table { border-collapse: collapse; }
+.markdown th, .markdown td { border: 1px solid var(--vscode-panel-border); padding: 4px 8px; }
+.markdown blockquote { margin-inline: 0; padding-inline-start: 1em; border-inline-start: 3px solid var(--vscode-textBlockQuote-border); }
+.report, .pdf { display: block; width: 100%; height: 100%; border: 0; background: white; }
+.compare .report, .compare .pdf { height: 52vh; min-height: 300px; }

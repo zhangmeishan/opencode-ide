@@ -59,9 +59,6 @@
     "onCommand:opencode-ide-chat.manageSessionTags",
     "onCommand:opencode-ide-chat.filterWorkspaceSessionsByTag",
     "onCommand:opencode-ide-chat.clearWorkspaceTagFilter",
-    "onCommand:opencode-ide-chat.copyImagePreview",
-    "onCommand:opencode-ide-chat.copySelectedText",
-    "onCommand:opencode-ide-chat.saveImagePreview",
     "onWebviewPanel:opencode-ide-chat.session"
   ],
   "main": "./dist/extension.js",
@@ -221,18 +218,6 @@
         "command": "opencode-ide-chat.checkEnvironment",
         "title": "OpenCode: Check Environment",
         "icon": "$(debug-alt)"
-      },
-      {
-        "command": "opencode-ide-chat.copySelectedText",
-        "title": "Copy"
-      },
-      {
-        "command": "opencode-ide-chat.copyImagePreview",
-        "title": "Copy Image"
-      },
-      {
-        "command": "opencode-ide-chat.saveImagePreview",
-        "title": "Save Image"
       },
       {
         "command": "opencode-ide-chat.refreshWorkspaceSessions",
@@ -424,14 +409,6 @@
         }
       }
     },
-    "keybindings": [
-      {
-        "command": "opencode-ide-chat.copySelectedText",
-        "key": "ctrl+c",
-        "mac": "cmd+c",
-        "when": "webviewFocus && webviewSection == 'transcript' && opencodeHasSelection"
-      }
-    ],
     "menus": {
       "view/title": [
         { "command": "opencode-ide-chat.quickNewSession", "when": "view == opencode-ide-chat.sessionView || view == opencode-ide-chat.sessions || view == opencode-ide-chat.todo || view == opencode-ide-chat.subagents || view == opencode-ide-chat.diff", "group": "navigation@1" },
@@ -454,23 +431,6 @@
           "command": "opencode-ide-chat.askExplorerFiles",
           "when": "!explorerResourceIsFolder",
           "group": "navigation@1"
-        }
-      ],
-      "webview/context": [
-        {
-          "command": "opencode-ide-chat.copySelectedText",
-          "when": "webviewSection == 'transcript' && opencodeHasSelection",
-          "group": "navigation@1"
-        },
-        {
-          "command": "opencode-ide-chat.copyImagePreview",
-          "when": "webviewId == 'opencode-ide-chat.session' && webviewSection == 'imagePreview'",
-          "group": "navigation@1"
-        },
-        {
-          "command": "opencode-ide-chat.saveImagePreview",
-          "when": "webviewId == 'opencode-ide-chat.session' && webviewSection == 'imagePreview'",
-          "group": "navigation@2"
         }
       ],
       "view/item/context": [

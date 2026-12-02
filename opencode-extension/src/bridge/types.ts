@@ -145,6 +145,7 @@ export type HostMessage =
   | {
       type: "restoreComposer"
       parts: ComposerPromptPart[]
+      insertAtCursor?: boolean
     }
   | {
       type: "focusComposer"
@@ -155,10 +156,6 @@ export type HostMessage =
   | {
       type: "sessionPicker"
       payload: SessionPickerPayload
-    }
-  | {
-      type: "imagePreviewCommand"
-      action: "copy" | "save"
     }
 
 export type ComposerPromptPart =
@@ -196,10 +193,6 @@ export type ComposerPromptPart =
 export type WebviewMessage =
   | {
       type: "ready"
-    }
-  | {
-      type: "copyText"
-      text: string
     }
   | {
       type: "refresh"

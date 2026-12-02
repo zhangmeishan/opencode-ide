@@ -32,6 +32,46 @@
   padding: 0 var(--oc-shell-gutter, 0px);
 }
 
+.oc-chatContextMenu {
+  position: fixed;
+  z-index: 110;
+  display: grid;
+  min-width: 112px;
+  padding: 4px;
+  border: 1px solid var(--vscode-menu-border, var(--oc-border-strong));
+  border-radius: 5px;
+  color: var(--vscode-menu-foreground, var(--oc-fg-primary));
+  background: var(--vscode-menu-background, var(--oc-surface-elevated));
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow);
+}
+
+.oc-chatContextMenu button {
+  appearance: none;
+  border: 0;
+  padding: 4px 10px;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.oc-chatContextMenu button:is(:hover, :focus-visible) {
+  color: var(--vscode-menu-selectionForeground, var(--oc-fg-primary));
+  background: var(--vscode-menu-selectionBackground, var(--oc-surface-canvas));
+}
+
+.oc-clipboardError {
+  position: fixed;
+  z-index: 111;
+  inset-inline: 8px;
+  bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--oc-border-strong);
+  border-radius: 5px;
+  color: var(--vscode-errorForeground, var(--oc-error));
+  background: var(--oc-surface-canvas);
+}
+
 .oc-log,
 .oc-footerInner,
 .oc-questionList,
